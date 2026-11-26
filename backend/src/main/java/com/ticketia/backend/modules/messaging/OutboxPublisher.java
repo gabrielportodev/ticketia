@@ -1,11 +1,7 @@
 package com.ticketia.backend.modules.messaging;
 
-import java.util.concurrent.TimeUnit;
-
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
-import org.springframework.amqp.rabbit.connection.CorrelationData;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -20,7 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 public class OutboxPublisher {
 
     private final TicketOutboxRepository outbox;
-    private final RabbitTemplate rabbit;
+    private final TicketMessagePublisher publisher;
     private final ObjectMapper json;
 
     @Scheduled(fixedDelayString = "${ticketia.outbox.interval-ms:250}")
@@ -36,13 +32,9 @@ public class OutboxPublisher {
                 .setContentType("application/json")
                 .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
                 .setMessageId(event.getEventId().toString())
+                .setHeader(TicketReceived.DELIVERY_VERSION_HEADER, event.getDeliveryVersion())
                 .build();
-        var correlation = new CorrelationData(message.getMessageProperties().getMessageId());
-        rabbit.send("", TicketReceived.ROUTING_KEY, message, correlation);
-        var confirmation = correlation.getFuture().get(5, TimeUnit.SECONDS);
-        if (!confirmation.ack() || correlation.getReturned() != null) {
-            throw new IllegalStateException("Broker did not confirm routing the ticket event");
-        }
+        publisher.send(message, event.getFailedAt() != null);
         event.markPublished();
     }
 }

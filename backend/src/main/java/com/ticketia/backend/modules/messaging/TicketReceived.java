@@ -13,6 +13,8 @@ record TicketReceived(
         UUID protocol) {
 
     static final String ROUTING_KEY = "ticket.received.v1";
+    static final String DEAD_LETTER_SUFFIX = ".dlq";
+    static final String DELIVERY_VERSION_HEADER = "ticketia-delivery-version";
 
     static TicketReceived from(TicketOutboxEvent event) {
         return new TicketReceived(event.getEventId(), "ticket.received", 1, event.getOccurredAt(), event.getProtocol());

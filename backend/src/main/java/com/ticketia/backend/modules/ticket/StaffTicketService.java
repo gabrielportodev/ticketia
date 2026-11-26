@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.ticketia.backend.config.security.StaffAccess;
 import com.ticketia.backend.modules.department.Department;
+import com.ticketia.backend.modules.messaging.TicketOutboxRepository;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Classification;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Detail;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.RoutingChange;
@@ -27,6 +28,7 @@ class StaffTicketService {
     private final TicketRepository tickets;
     private final ClassificationRepository classifications;
     private final TicketRoutingHistoryRepository history;
+    private final TicketOutboxRepository outbox;
 
     @Transactional(readOnly = true)
     public Page<Summary> list(StaffAccess access, Department department, TicketStatus status, int page) {
@@ -66,6 +68,21 @@ class StaffTicketService {
         history.save(new TicketRoutingChange(protocol, access.username(), ticket.getDepartment(), destination));
         ticket.setDepartment(destination);
         ticket.setStatus(TicketStatus.ROUTED);
+    }
+
+    @Transactional
+    public void reprocess(StaffAccess access, UUID protocol) {
+        if (!access.reviewer()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas a equipe de revisão pode reprocessar chamados.");
+        }
+
+        var event = outbox.lockByProtocol(protocol);
+        var ticket = tickets.findByProtocol(protocol).orElseThrow(this::notFound);
+        if (ticket.getStatus() != TicketStatus.PENDING_TRIAGE || event.isEmpty()
+                || event.get().getFailedAt() == null || event.get().getPublishedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O atendimento não está disponível para reprocessamento.");
+        }
+        event.get().reprocess();
     }
 
     private Summary summary(TicketEntity ticket, TicketClassification classification) {

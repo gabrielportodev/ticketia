@@ -8,6 +8,8 @@ O TicketIA registra mensagens de clientes, confirma o recebimento com um protoco
 
 O worker consome o evento `ticket.received.v1` do RabbitMQ e valida categoria, prioridade, assunto e indicação de revisão. [Schema de classificação](contracts/classification-v1.schema.json)
 
+Se a IA falhar, a outbox agenda até três retentativas após 1, 2 e 4 segundos. Ao esgotá-las, o evento vai para `ticket.received.v1.dlq` e o chamado continua disponível para triagem manual. Após a publicação na DLQ, um revisor pode solicitar uma nova rodada via `POST /staff/tickets/{protocol}/reprocess`, com sessão e token CSRF. A API retorna `202` quando agenda a tentativa e `409` quando o chamado não está elegível. A nova rodada reutiliza o evento original e preserva encaminhamentos manuais.
+
 ## Stack
 
 - **Backend** — Java 21, Spring Boot, PostgreSQL 16+ e Flyway.

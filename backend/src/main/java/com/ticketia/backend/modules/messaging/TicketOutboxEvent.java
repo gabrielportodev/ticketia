@@ -26,10 +26,15 @@ public class TicketOutboxEvent {
     private Instant occurredAt;
     private Instant publishedAt;
     private Instant processedAt;
+    private long deliveryVersion;
+    private int failureCount;
+    private Instant availableAt;
+    private Instant failedAt;
 
     public TicketOutboxEvent(UUID protocol, Instant occurredAt) {
         this.protocol = protocol;
         this.occurredAt = occurredAt;
+        this.availableAt = occurredAt;
     }
 
     void markPublished() {
@@ -38,5 +43,27 @@ public class TicketOutboxEvent {
 
     void markProcessed() {
         processedAt = Instant.now();
+    }
+
+    boolean accepts(long version) {
+        return deliveryVersion == version && processedAt == null && failedAt == null;
+    }
+
+    void scheduleAfterFailure(Instant now, long delayMillis, boolean exhausted) {
+        failureCount++;
+        failedAt = exhausted ? now : null;
+        scheduleDelivery(now.plusMillis(delayMillis));
+    }
+
+    public void reprocess() {
+        failureCount = 0;
+        failedAt = null;
+        scheduleDelivery(Instant.now());
+    }
+
+    private void scheduleDelivery(Instant availableAt) {
+        deliveryVersion++;
+        publishedAt = null;
+        this.availableAt = availableAt;
     }
 }
