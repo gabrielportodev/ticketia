@@ -46,13 +46,21 @@ public class TicketOutboxEvent {
     }
 
     boolean accepts(long version) {
-        return deliveryVersion == version && processedAt == null && failedAt == null;
+        return deliveryVersion == version && processedAt == null && !hasFailed();
     }
 
     void scheduleAfterFailure(Instant now, long delayMillis, boolean exhausted) {
         failureCount++;
         failedAt = exhausted ? now : null;
         scheduleDelivery(now.plusMillis(delayMillis));
+    }
+
+    public boolean hasFailed() {
+        return failedAt != null;
+    }
+
+    public boolean isReadyForReprocessing() {
+        return hasFailed() && publishedAt != null;
     }
 
     public void reprocess() {

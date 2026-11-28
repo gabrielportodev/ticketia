@@ -2,6 +2,7 @@ package com.ticketia.backend.modules.ticket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,7 +11,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -18,10 +24,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.ticketia.backend.modules.messaging.TicketOutboxEvent;
+import com.ticketia.backend.modules.messaging.TicketOutboxRepository;
+import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.DepartmentTotal;
+import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Overview;
 
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
@@ -58,6 +70,12 @@ class StaffTicketIntegrationTests {
 
     @Autowired
     private ClassificationRepository classificationRecords;
+
+    @Autowired
+    private TicketOutboxRepository outbox;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void requiresAuthenticationAndCsrfForStaffRequests() throws Exception {
@@ -176,6 +194,127 @@ class StaffTicketIntegrationTests {
         assertThat(ticket.getStatus()).isEqualTo(TicketStatus.ROUTED);
         assertThat(ticket.getDepartment()).isEqualTo("ACCOUNT_ACCESS");
         assertThat(classificationRecords.findById(protocol)).isEmpty();
+    }
+
+    @Test
+    void separatesAwaitingAndFailedTriageAndExposesOnlyAvailableReviewActions() throws Exception {
+        UUID pending = createTicket("Aguardo a triagem.");
+        UUID failed = createTicket("Preciso falar com o suporte.");
+        outbox.saveAndFlush(new TicketOutboxEvent(failed, Instant.now()));
+        jdbc.update("UPDATE ticket_outbox SET failed_at = CURRENT_TIMESTAMP WHERE protocol = ?", failed);
+        entityManager.clear();
+        var reviewer = login("reviewer", "reviewer-test");
+
+        mvc.perform(get("/staff/tickets").param("status", "PENDING_TRIAGE").session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].protocol", hasItems(pending.toString(), failed.toString())));
+        mvc.perform(get("/staff/tickets").param("status", "PENDING_TRIAGE")
+                .param("triage_failed", "false").session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].protocol", hasItem(pending.toString())))
+                .andExpect(jsonPath("$.data[*].protocol", not(hasItem(failed.toString()))));
+        mvc.perform(get("/staff/tickets").param("triage_failed", "true").session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].protocol").value(failed.toString()))
+                .andExpect(jsonPath("$.data[0].triage_failed").value(true));
+        mvc.perform(get("/staff/tickets/{protocol}", failed).session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ticket.triage_failed").value(true))
+                .andExpect(jsonPath("$.data.can_reprocess").value(false));
+
+        jdbc.update("UPDATE ticket_outbox SET published_at = CURRENT_TIMESTAMP WHERE protocol = ?", failed);
+        entityManager.clear();
+        mvc.perform(get("/staff/tickets/{protocol}", failed).session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.can_reprocess").value(true));
+        var finance = login("finance", "finance-test");
+        mvc.perform(get("/staff/tickets").param("triage_failed", "true").session(finance))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.total").value(0));
+        mvc.perform(get("/staff/tickets/{protocol}", failed).session(finance))
+                .andExpect(status().isNotFound());
+
+        sendRoute(reviewer, failed, "SUPPORT").andExpect(status().isNoContent());
+        mvc.perform(get("/staff/tickets/{protocol}", failed).session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ticket.triage_failed").value(false))
+                .andExpect(jsonPath("$.data.can_reprocess").value(false))
+                .andExpect(jsonPath("$.data.history[0].new_department").value("SUPPORT"));
+        mvc.perform(get("/staff/tickets").param("triage_failed", "true").session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.total").value(0));
+    }
+
+    @Test
+    void countsOverviewWithinTheDepartmentScopeAndSaoPauloDay() throws Exception {
+        var zone = ZoneId.of("America/Sao_Paulo");
+        var today = LocalDate.now(zone);
+        var dayStart = today.atStartOfDay(zone).toInstant();
+        var dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
+        var reviewer = login("reviewer", "reviewer-test");
+        var finance = login("finance", "finance-test");
+        var previousGlobal = readOverview(reviewer, null);
+        var previousSupport = readOverview(reviewer, "SUPPORT");
+        var previousFinance = readOverview(finance, null);
+
+        var automatic = createTicket("Cobrança duplicada.");
+        classifications.apply(automatic, FINANCE_RESULT, "test-model", "v1");
+        setCreatedAt(automatic, dayStart.minusSeconds(1));
+        var manual = createTicket("Preciso de suporte.");
+        sendRoute(reviewer, manual, "SUPPORT").andExpect(status().isNoContent());
+        setCreatedAt(manual, dayStart);
+        var review = createTicket("Não sei se é cobrança ou erro técnico.");
+        classifications.apply(review, FINANCE_RESULT.replace("false", "true"), "test-model", "v1");
+        setCreatedAt(review, dayStart.plusSeconds(1));
+        setCreatedAt(createTicket("Preciso falar com o atendimento."), dayEnd);
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(get("/staff/tickets/overview"))
+                .andExpect(status().isUnauthorized());
+
+        var global = readOverview(reviewer, null);
+        assertThat(global.receivedToday()).isEqualTo(previousGlobal.receivedToday() + 2);
+        assertThat(global.automaticallyClassified()).isEqualTo(previousGlobal.automaticallyClassified() + 1);
+        assertThat(global.pendingReview()).isEqualTo(previousGlobal.pendingReview() + 1);
+        assertThat(departmentTotal(global, null)).isEqualTo(departmentTotal(previousGlobal, null) + 2);
+
+        var support = readOverview(reviewer, "SUPPORT");
+        assertThat(support.receivedToday()).isEqualTo(previousSupport.receivedToday() + 1);
+        assertThat(support.automaticallyClassified()).isEqualTo(previousSupport.automaticallyClassified());
+        assertThat(support.pendingReview()).isEqualTo(previousSupport.pendingReview());
+        assertThat(support.byDepartment()).containsExactly(new DepartmentTotal("SUPPORT",
+                departmentTotal(previousSupport, "SUPPORT") + 1));
+
+        var ownDepartment = readOverview(finance, null);
+        assertThat(ownDepartment.receivedToday()).isEqualTo(previousFinance.receivedToday());
+        assertThat(ownDepartment.automaticallyClassified()).isEqualTo(previousFinance.automaticallyClassified() + 1);
+        assertThat(ownDepartment.pendingReview()).isEqualTo(previousFinance.pendingReview());
+        assertThat(ownDepartment.byDepartment()).containsExactly(new DepartmentTotal("FINANCE",
+                departmentTotal(previousFinance, "FINANCE") + 1));
+        mvc.perform(get("/staff/tickets/overview").param("department", "SUPPORT").session(finance))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.by_department").isEmpty());
+    }
+
+    private Overview readOverview(MockHttpSession session, String department) throws Exception {
+        var request = get("/staff/tickets/overview").session(session);
+        if (department != null) {
+            request.param("department", department);
+        }
+        var response = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse();
+        return json.treeToValue(json.readTree(response.getContentAsByteArray()).required("data"), Overview.class);
+    }
+
+    private long departmentTotal(Overview overview, String department) {
+        return overview.byDepartment().stream()
+                .filter(entry -> Objects.equals(entry.department(), department))
+                .mapToLong(DepartmentTotal::total).sum();
+    }
+
+    private void setCreatedAt(UUID protocol, Instant createdAt) {
+        jdbc.update("UPDATE tickets SET created_at = ? WHERE protocol = ?", Timestamp.from(createdAt), protocol);
     }
 
     private UUID createTicket(String message) {

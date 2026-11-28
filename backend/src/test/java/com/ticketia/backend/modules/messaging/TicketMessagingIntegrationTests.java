@@ -3,16 +3,20 @@ package com.ticketia.backend.modules.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,27 +40,32 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 
+import com.sun.net.httpserver.HttpServer;
 import com.ticketia.backend.modules.classification.AiClassifier;
 import com.ticketia.backend.modules.ticket.ClassificationRepository;
 import com.ticketia.backend.modules.ticket.TicketRepository;
 import com.ticketia.backend.modules.ticket.TicketStatus;
 
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = {
         "ticketia.ai.model=test-model",
         "ticketia.ai.api-key=test-key",
-        "ticketia.ai.base-url=http://127.0.0.1",
         "ticketia.outbox.interval-ms=100"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles({"publisher", "worker"})
 @DirtiesContext
+@Testcontainers
 @EnabledIfSystemProperty(named = "ticketia.test.messaging", matches = "true")
 class TicketMessagingIntegrationTests {
 
@@ -67,6 +76,14 @@ class TicketMessagingIntegrationTests {
     private static final String FINANCE_RESULT = """
             {"category":"FINANCE","priority":"HIGH","subject":"Cobrança duplicada","requires_review":false}
             """;
+    private static final CopyOnWriteArrayList<Long> PROVIDER_ATTEMPTS = new CopyOnWriteArrayList<>();
+
+    @Container
+    private static final RabbitMQContainer BROKER = new RabbitMQContainer("rabbitmq:4-alpine")
+            .withAdminUser("ticketia_test")
+            .withAdminPassword("ticketia_test");
+
+    private static HttpServer provider;
 
     @Autowired
     private MockMvc mvc;
@@ -89,23 +106,29 @@ class TicketMessagingIntegrationTests {
     @Autowired
     private TicketWorker worker;
 
-    @MockitoBean
+    @MockitoSpyBean
     private AiClassifier classifier;
 
     @DynamicPropertySource
-    static void isolateDatabase(DynamicPropertyRegistry registry) {
+    static void configureTestServices(DynamicPropertyRegistry registry) throws IOException {
+        provider = startProvider();
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
         registry.add("spring.datasource.hikari.schema", () -> SCHEMA);
+        registry.add("spring.rabbitmq.host", BROKER::getHost);
+        registry.add("spring.rabbitmq.port", BROKER::getAmqpPort);
+        registry.add("spring.rabbitmq.username", BROKER::getAdminUsername);
+        registry.add("spring.rabbitmq.password", BROKER::getAdminPassword);
         registry.add("ticketia.messaging.queue", () -> QUEUE);
+        registry.add("ticketia.ai.base-url", () -> "http://127.0.0.1:" + provider.getAddress().getPort() + "/openai/v1");
     }
 
     @Test
     void routesCommittedTicketThroughRabbitAndRecordsCompletion() throws Exception {
         String message = "Fui cobrado duas vezes";
-        when(classifier.classify(message)).thenAnswer(call -> {
+        doAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             return FINANCE_RESULT;
-        });
+        }).when(classifier).classify(message);
         UUID protocol = createTicket(message);
 
         await().atMost(WAIT).untilAsserted(() -> assertThat(eventFor(protocol).getProcessedAt()).isNotNull());
@@ -119,16 +142,35 @@ class TicketMessagingIntegrationTests {
     }
 
     @Test
-    void backsOffAndDeadLettersBeforeAllowingOneReplayOfTheOriginalEvent() throws Exception {
+    void publishesStoredTicketWhenRabbitMqComesBack() throws Exception {
+        String message = "Fui cobrado enquanto a fila estava indisponível.";
+        doReturn(FINANCE_RESULT).when(classifier).classify(message);
+
+        UUID protocol;
+        runBrokerCommand("stop_app");
+        try {
+            protocol = createTicket(message);
+            assertThat(tickets.findById(protocol).orElseThrow().getOriginalMessage()).isEqualTo(message);
+            await().during(Duration.ofMillis(400)).atMost(WAIT).untilAsserted(() -> {
+                var event = eventFor(protocol);
+                assertThat(event.getPublishedAt()).isNull();
+                assertThat(event.getProcessedAt()).isNull();
+            });
+            verifyNoInteractions(classifier);
+        } finally {
+            runBrokerCommand("start_app");
+        }
+
+        await().atMost(WAIT).untilAsserted(() -> assertThat(eventFor(protocol).getProcessedAt()).isNotNull());
+        assertThat(eventFor(protocol).getPublishedAt()).isNotNull();
+        assertThat(tickets.findById(protocol).orElseThrow().getDepartment()).isEqualTo("FINANCE");
+        verify(classifier).classify(message);
+    }
+
+    @Test
+    void backsOffOnProviderHttpErrorsAndReplaysTheOriginalEvent() throws Exception {
         String message = "O valor da cobrança está incorreto.";
-        var attempts = new CopyOnWriteArrayList<Long>();
-        when(classifier.classify(message)).thenAnswer(call -> {
-            attempts.add(System.nanoTime());
-            if (attempts.size() <= 4) {
-                throw new IllegalStateException("AI unavailable");
-            }
-            return FINANCE_RESULT;
-        });
+        PROVIDER_ATTEMPTS.clear();
         UUID protocol = createTicket(message);
         var eventId = eventFor(protocol).getEventId();
 
@@ -140,9 +182,9 @@ class TicketMessagingIntegrationTests {
         assertThat(failed.getFailureCount()).isEqualTo(4);
         assertThat(failed.getProcessedAt()).isNull();
         assertThat(classifications.findById(protocol)).isEmpty();
-        assertThat(attempts).hasSize(4);
-        for (int i = 1; i < attempts.size(); i++) {
-            assertThat(Duration.ofNanos(attempts.get(i) - attempts.get(i - 1)))
+        assertThat(PROVIDER_ATTEMPTS).hasSize(4);
+        for (int i = 1; i < PROVIDER_ATTEMPTS.size(); i++) {
+            assertThat(Duration.ofNanos(PROVIDER_ATTEMPTS.get(i) - PROVIDER_ATTEMPTS.get(i - 1)))
                     .isGreaterThanOrEqualTo(Duration.ofSeconds(1L << (i - 1)));
         }
 
@@ -158,13 +200,14 @@ class TicketMessagingIntegrationTests {
         assertThat(eventFor(protocol).getFailureCount()).isZero();
         assertThat(tickets.findById(protocol).orElseThrow().getDepartment()).isEqualTo("FINANCE");
         assertThat(classifications.findById(protocol)).isPresent();
+        assertThat(PROVIDER_ATTEMPTS).hasSize(5);
         verify(classifier, times(5)).classify(message);
     }
 
     @Test
     void preservesManualRoutingWhileReprocessingIsInFlight() throws Exception {
         String message = "Preciso conferir uma cobrança.";
-        when(classifier.classify(message)).thenThrow(new IllegalStateException("AI unavailable"));
+        doThrow(new IllegalStateException("AI unavailable")).when(classifier).classify(message);
         UUID protocol = createTicket(message);
         awaitDeadLetter(protocol);
 
@@ -191,6 +234,34 @@ class TicketMessagingIntegrationTests {
         assertThat(deadLetter.getMessageProperties().getHeaders())
                 .containsEntry("ticketia-dead-letter-reason", "Malformed ticket event");
         verifyNoInteractions(classifier);
+    }
+
+    private static HttpServer startProvider() throws IOException {
+        var mapper = JsonMapper.builder().build();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/openai/v1/chat/completions", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                PROVIDER_ATTEMPTS.add(System.nanoTime());
+                boolean available = PROVIDER_ATTEMPTS.size() > 4;
+                String body = available ? """
+                        {"id":"test","model":"test-model","object":"chat.completion","created":1,
+                         "choices":[{"index":0,"message":{"role":"assistant","content":%s},"finish_reason":"stop"}]}
+                        """.formatted(mapper.writeValueAsString(FINANCE_RESULT))
+                        : "{\"error\":{\"message\":\"Provider unavailable\"}}";
+                byte[] reply = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(available ? 200 : 503, reply.length);
+                exchange.getResponseBody().write(reply);
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    private void runBrokerCommand(String command) throws IOException, InterruptedException {
+        var result = BROKER.execInContainer("rabbitmqctl", command);
+        assertThat(result.getExitCode()).as("rabbitmqctl %s: %s", command, result.getStderr()).isZero();
     }
 
     private UUID createTicket(String message) throws Exception {
@@ -231,6 +302,7 @@ class TicketMessagingIntegrationTests {
     static void removeTestSchema(@Autowired ScheduledAnnotationBeanPostProcessor schedules,
             @Autowired RabbitListenerEndpointRegistry listeners, @Autowired JdbcTemplate jdbc,
             @Autowired RabbitAdmin rabbitAdmin) {
+        provider.stop(0);
         schedules.destroy();
         listeners.stop();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");

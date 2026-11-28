@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ticketia.backend.config.security.StaffAccess;
 import com.ticketia.backend.modules.department.Department;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Detail;
+import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Overview;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Summary;
 import com.ticketia.backend.shared.dtos.ApiResponse;
 import com.ticketia.backend.shared.dtos.ResponseMeta;
@@ -38,11 +39,19 @@ public class StaffTicketController {
     ApiResponse<List<Summary>> list(Authentication authentication,
             @RequestParam(required = false) Department department,
             @RequestParam(required = false) TicketStatus status,
+            @RequestParam(name = "triage_failed", required = false) Boolean triageFailed,
             @RequestParam(defaultValue = "1") int page) {
-        var result = tickets.list(StaffAccess.from(authentication), department, status, page);
+        var result = tickets.list(StaffAccess.from(authentication), department, status, triageFailed, page);
         var meta = ResponseMeta.builder().currentPage(page).perPage(result.getSize())
                 .lastPage(result.getTotalPages()).total(result.getTotalElements()).build();
         return ApiResponse.success(result.getContent(), "Atendimentos consultados.", meta, null);
+    }
+
+    @GetMapping("/overview")
+    ApiResponse<Overview> overview(Authentication authentication,
+            @RequestParam(required = false) Department department) {
+        return ApiResponse.success(tickets.overview(StaffAccess.from(authentication), department),
+                "Indicadores de atendimento consultados.");
     }
 
     @GetMapping("/{protocol}")

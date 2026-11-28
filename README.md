@@ -8,7 +8,9 @@ O TicketIA registra mensagens de clientes, confirma o recebimento com um protoco
 
 O worker consome o evento `ticket.received.v1` do RabbitMQ e valida categoria, prioridade, assunto e indicação de revisão. [Schema de classificação](contracts/classification-v1.schema.json)
 
-Se a IA falhar, a outbox agenda até três retentativas após 1, 2 e 4 segundos. Ao esgotá-las, o evento vai para `ticket.received.v1.dlq` e o chamado continua disponível para triagem manual. Após a publicação na DLQ, um revisor pode solicitar uma nova rodada via `POST /staff/tickets/{protocol}/reprocess`, com sessão e token CSRF. A API retorna `202` quando agenda a tentativa e `409` quando o chamado não está elegível. A nova rodada reutiliza o evento original e preserva encaminhamentos manuais.
+Se a IA falhar, a outbox agenda até três retentativas após 1, 2 e 4 segundos. Ao esgotá-las, o evento vai para `ticket.received.v1.dlq`. Na área do atendente, a equipe de revisão pode filtrar por **Falha na triagem**, abrir o chamado e encaminhá-lo manualmente ou solicitar o reprocessamento após a publicação na DLQ. A nova rodada reutiliza o evento original e preserva encaminhamentos manuais.
+
+A fila mostra os recebidos no dia em horário de São Paulo, os chamados encaminhados pela triagem automática, os que estão em revisão e a distribuição por setor. Os indicadores respeitam o acesso da conta e o filtro de setor. A distribuição também mostra os chamados sem setor quando o revisor consulta a fila geral.
 
 ## Stack
 
@@ -59,6 +61,10 @@ npm run dev
 
 ## Testes
 
-No diretório `backend/`, com PostgreSQL e RabbitMQ em execução, rode `sh mvnw test -Dticketia.test.messaging=true`. Para rodar a suíte sem a integração de mensageria, use `sh mvnw test`. Para gerar o JAR, use `sh mvnw package`.
+No diretório `backend/`, com PostgreSQL e Docker em execução, rode `sh mvnw test -Dticketia.test.messaging=true`. O Testcontainers inicia um RabbitMQ isolado para testar a recuperação do broker e o reprocessamento após HTTP 503 de um provedor simulado. Para rodar a suíte sem a integração de mensageria, use `sh mvnw test`. Para gerar o JAR, use `sh mvnw package`.
 
 No diretório `frontend/`, rode `npm run format:check`, `npm run lint` e `npm test`. O último comando inclui o build, que também pode ser executado com `npm run build`.
+
+Para rodar os testes no navegador, no diretório `frontend/`, instale o Chromium com `npx playwright install chromium`. Após `npm test` ou `npm run build`, rode `npm run test:browser`. O Playwright inicia o Next.js e o teste usa uma API local simulada para exercitar a interface autenticada.
+
+O frontend usa Prettier com dois espaços e ESLint. O Node.js descobre `tests/*.test.mjs` e o Playwright busca arquivos `*.spec.ts` em `tests/browser/`. Os testes Java usam JUnit, ficam em `backend/src/test/java` e seguem o padrão `*Tests.java`. Use nomes descritivos em inglês nos dois componentes.

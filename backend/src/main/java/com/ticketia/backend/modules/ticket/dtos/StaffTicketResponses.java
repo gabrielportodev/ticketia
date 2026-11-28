@@ -13,11 +13,22 @@ public final class StaffTicketResponses {
     }
 
     public record Summary(UUID protocol, TicketStatus status, String department,
-            @JsonProperty("created_at") Instant createdAt, String subject, String priority) {
+            @JsonProperty("created_at") Instant createdAt, String subject, String priority,
+            @JsonProperty("triage_failed") boolean triageFailed) {
+    }
+
+    public record Overview(@JsonProperty("received_today") long receivedToday,
+            @JsonProperty("automatically_classified") long automaticallyClassified,
+            @JsonProperty("pending_review") long pendingReview,
+            @JsonProperty("by_department") List<DepartmentTotal> byDepartment) {
+    }
+
+    public record DepartmentTotal(String department, long total) {
     }
 
     public record Detail(Summary ticket, @JsonProperty("original_message") String originalMessage,
-            Classification classification, List<RoutingChange> history) {
+            Classification classification, List<RoutingChange> history,
+            @JsonProperty("can_reprocess") boolean canReprocess) {
     }
 
     public record Classification(String category, String priority, String subject,

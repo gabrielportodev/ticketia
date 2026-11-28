@@ -1,13 +1,13 @@
 'use client'
 
-import { ArrowRight, Eye, EyeOff, LoaderCircle, LogOut, Route } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LoaderCircle, LogOut, RotateCw, Route } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import type { QueueSelection } from './queue-navigation'
-import { routeTicket, signIn, signOut } from './staff-actions'
+import { reprocessTicket, routeTicket, signIn, signOut } from './staff-actions'
 import { departments, type TicketSummary } from './ticket-data'
 
 export function StaffLoginForm() {
@@ -107,6 +107,20 @@ export function TicketRoutingForm({ ticket, filters }: { ticket: TicketSummary; 
       >
         {pending ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : <Route aria-hidden />}
         {pending ? 'Encaminhando…' : 'Encaminhar atendimento'}
+      </Button>
+    </form>
+  )
+}
+
+export function TicketReprocessForm({ protocol, filters }: { protocol: string; filters: QueueSelection }) {
+  const [error, action, pending] = useActionState(reprocessTicket.bind(null, protocol, filters), null)
+
+  return (
+    <form action={action} className='mt-3 grid gap-3' aria-busy={pending}>
+      <FormError message={error} className='wrap-anywhere' />
+      <Button type='submit' variant='outline' className='h-11 w-fit max-w-full px-3' disabled={pending}>
+        {pending ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : <RotateCw aria-hidden />}
+        {pending ? 'Solicitando…' : 'Reprocessar triagem'}
       </Button>
     </form>
   )

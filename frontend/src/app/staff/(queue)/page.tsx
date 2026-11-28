@@ -1,10 +1,10 @@
-import { CircleCheck } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { Card } from '@/components/ui/card'
-import { queueFilters, type QueueParams } from '@/features/staff/queue-navigation'
+import { queueApiSearch, queueFilters, type QueueParams } from '@/features/staff/queue-navigation'
 import { readStaff, readStaffSession } from '@/features/staff/staff-api'
-import { StaffNotice } from '@/features/staff/staff-notice'
-import type { TicketSummary } from '@/features/staff/ticket-data'
+import { StaffNotice, StaffSuccessNotice } from '@/features/staff/staff-notice'
+import type { TicketOverview, TicketSummary } from '@/features/staff/ticket-data'
+import { StaffTicketOverview } from '@/features/staff/ticket-overview'
 import { QueueFilters, TicketQueue } from '@/features/staff/ticket-queue'
 
 export default async function StaffQueuePage({ searchParams }: { searchParams: Promise<QueueParams> }) {
@@ -13,8 +13,12 @@ export default async function StaffQueuePage({ searchParams }: { searchParams: P
 
   const { reviewer } = session.value.data
   const filters = queueFilters(params, reviewer)
-  const search = new URLSearchParams(filters)
-  const queue = await readStaff<TicketSummary[]>(`/tickets?${search}`)
+  const search = queueApiSearch(filters)
+  const overviewSearch = new URLSearchParams({ department: filters.department })
+  const [queue, overview] = await Promise.all([
+    readStaff<TicketSummary[]>(`/tickets?${search}`),
+    readStaff<TicketOverview>(`/tickets/overview?${overviewSearch}`)
+  ])
   if (!queue.ok && queue.status === 401) redirect('/staff/login')
 
   return (
@@ -29,12 +33,12 @@ export default async function StaffQueuePage({ searchParams }: { searchParams: P
             : 'Consulte e encaminhe as solicitações do seu setor.'}
         </p>
       </header>
-      {params.updated === '1' && (
-        <p
-          role='status'
-          className='flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm font-semibold text-secondary-foreground'
-        >
-          <CircleCheck aria-hidden className='size-4 shrink-0' /> Atendimento encaminhado.
+      {params.updated === '1' && <StaffSuccessNotice>Atendimento encaminhado.</StaffSuccessNotice>}
+      {overview.ok ? (
+        <StaffTicketOverview overview={overview.value.data} />
+      ) : (
+        <p role='status' className='text-sm text-muted-foreground'>
+          Os indicadores estão indisponíveis no momento.
         </p>
       )}
       <Card className='p-0 tablet:p-0'>

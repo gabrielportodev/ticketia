@@ -1,4 +1,14 @@
-import { ArrowLeft, ArrowRight, ChevronRight, CircleCheck, Clock3, Inbox, ListFilter, ScanSearch } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Clock3,
+  Inbox,
+  ListFilter,
+  ScanSearch
+} from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -10,6 +20,7 @@ import { PriorityLabel, StatusLabel } from './ticket-labels'
 const views = [
   { value: '', label: 'Todos', icon: Inbox },
   { value: 'PENDING_TRIAGE', label: statuses.PENDING_TRIAGE, icon: Clock3 },
+  { value: 'TRIAGE_FAILED', label: statuses.TRIAGE_FAILED, icon: CircleAlert, reviewerOnly: true },
   { value: 'NEEDS_REVIEW', label: statuses.NEEDS_REVIEW, icon: ScanSearch },
   { value: 'ROUTED', label: statuses.ROUTED, icon: CircleCheck }
 ]
@@ -18,21 +29,23 @@ export function QueueFilters({ reviewer, filters }: { reviewer: boolean; filters
   return (
     <div className='grid gap-3 border-b border-border px-4 py-3 tablet:px-5 xl:flex xl:flex-wrap xl:items-center xl:justify-between'>
       <nav aria-label='Status dos atendimentos' className='flex flex-wrap gap-1'>
-        {views.map(({ value, label, icon: Icon }) => (
-          <Button
-            key={value}
-            asChild
-            className='h-11 gap-2 px-2.5 tablet:px-3'
-            variant={value === filters.status ? 'secondary' : 'ghost'}
-          >
-            <Link
-              href={queueHref({ ...filters, status: value, page: '1' })}
-              aria-current={value === filters.status ? 'page' : undefined}
+        {views
+          .filter(view => reviewer || !view.reviewerOnly)
+          .map(({ value, label, icon: Icon }) => (
+            <Button
+              key={value}
+              asChild
+              className='h-11 gap-2 px-2.5 tablet:px-3'
+              variant={value === filters.status ? 'secondary' : 'ghost'}
             >
-              <Icon aria-hidden className='hidden tablet:block' /> {label}
-            </Link>
-          </Button>
-        ))}
+              <Link
+                href={queueHref({ ...filters, status: value, page: '1' })}
+                aria-current={value === filters.status ? 'page' : undefined}
+              >
+                <Icon aria-hidden className='hidden tablet:block' /> {label}
+              </Link>
+            </Button>
+          ))}
       </nav>
       {reviewer && (
         <form key={filters.department} action='/staff' className='flex flex-wrap items-end gap-2'>
@@ -114,7 +127,7 @@ export function TicketQueue({
                     {ticket.protocol}
                   </span>
                   <span className='mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 lg:hidden'>
-                    <StatusLabel value={ticket.status} />
+                    <StatusLabel ticket={ticket} />
                     <span className='text-xs'>{departmentLabel(ticket.department)}</span>
                     {ticket.priority && (
                       <span className='text-xs'>
@@ -129,7 +142,7 @@ export function TicketQueue({
               </td>
               <td className='hidden px-2 text-sm wrap-anywhere lg:table-cell'>{departmentLabel(ticket.department)}</td>
               <td className='hidden px-2 lg:table-cell'>
-                <StatusLabel value={ticket.status} />
+                <StatusLabel ticket={ticket} />
               </td>
               <td className='hidden px-2 lg:table-cell'>
                 <PriorityLabel value={ticket.priority} />

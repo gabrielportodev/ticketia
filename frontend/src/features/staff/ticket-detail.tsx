@@ -1,7 +1,7 @@
 import { ArrowRight, Clock3, MessageSquareText, Route, Sparkles } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import type { QueueSelection } from './queue-navigation'
-import { TicketRoutingForm } from './staff-forms'
+import { TicketReprocessForm, TicketRoutingForm } from './staff-forms'
 import { departmentLabel, formatDate, type TicketDetail } from './ticket-data'
 import { PriorityLabel, StatusLabel } from './ticket-labels'
 
@@ -13,6 +13,7 @@ const reviewReasons = {
 export function StaffTicketDetail({
   ticket,
   original_message: originalMessage,
+  can_reprocess: canReprocess,
   classification,
   history,
   filters
@@ -27,7 +28,7 @@ export function StaffTicketDetail({
           >
             {ticket.subject ?? 'Detalhe do atendimento'}
           </h1>
-          <StatusLabel value={ticket.status} />
+          <StatusLabel ticket={ticket} />
         </div>
         <p className='text-sm text-muted-foreground'>
           Protocolo <span className='font-mono wrap-anywhere'>{ticket.protocol}</span>
@@ -55,7 +56,12 @@ export function StaffTicketDetail({
             <p className='mt-4 max-w-[70ch] leading-relaxed wrap-anywhere whitespace-pre-wrap'>{originalMessage}</p>
           </section>
           <div className='min-w-0 divide-y divide-border rounded-b-[inherit] border-t border-border bg-background desktop:rounded-tr-[inherit] desktop:rounded-bl-none desktop:border-t-0 desktop:border-l'>
-            <Classification classification={classification} />
+            <Classification
+              classification={classification}
+              ticket={ticket}
+              filters={filters}
+              canReprocess={canReprocess}
+            />
             <section aria-labelledby='routing-title' className='space-y-4 p-5 tablet:p-7'>
               <div>
                 <h2 id='routing-title' className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
@@ -75,7 +81,12 @@ export function StaffTicketDetail({
   )
 }
 
-function Classification({ classification }: Pick<TicketDetail, 'classification'>) {
+function Classification({
+  classification,
+  ticket,
+  filters,
+  canReprocess
+}: Pick<TicketDetail, 'classification' | 'ticket'> & { filters: QueueSelection; canReprocess: boolean }) {
   return (
     <section aria-labelledby='classification-title' className='p-5 tablet:p-7'>
       <h2 id='classification-title' className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
@@ -105,9 +116,38 @@ function Classification({ classification }: Pick<TicketDetail, 'classification'>
           )}
         </dl>
       ) : (
-        <p className='mt-3 text-sm text-muted-foreground'>Nenhuma classificação registrada.</p>
+        <UnclassifiedTicket ticket={ticket} filters={filters} canReprocess={canReprocess} />
       )}
     </section>
+  )
+}
+
+function UnclassifiedTicket({
+  ticket,
+  filters,
+  canReprocess
+}: Pick<TicketDetail, 'ticket'> & { filters: QueueSelection; canReprocess: boolean }) {
+  if (!ticket.triage_failed) {
+    return (
+      <p className='mt-3 text-sm text-muted-foreground'>
+        {ticket.status === 'PENDENTE_TRIAGEM' ? 'Aguardando classificação da IA.' : 'Nenhuma classificação registrada.'}
+      </p>
+    )
+  }
+
+  return (
+    <>
+      <p className='mt-3 text-sm leading-relaxed text-muted-foreground'>
+        A triagem automática esgotou as tentativas. Você pode encaminhar este atendimento manualmente.
+      </p>
+      {canReprocess ? (
+        <TicketReprocessForm protocol={ticket.protocol} filters={filters} />
+      ) : (
+        <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
+          O reprocessamento ficará disponível após o registro da falha. Atualize a página para conferir.
+        </p>
+      )}
+    </>
   )
 }
 

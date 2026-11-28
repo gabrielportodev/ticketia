@@ -20,16 +20,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ticketia_ci -d ticketia_ci"
           --health-interval 5s --health-timeout 5s --health-retries 20
-      rabbitmq:
-        image: rabbitmq:4-alpine
-        env:
-          RABBITMQ_DEFAULT_USER: ticketia_ci
-          RABBITMQ_DEFAULT_PASS: ticketia_ci
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
-          --health-interval 5s --health-timeout 10s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -44,8 +34,6 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/ticketia_ci
           SPRING_DATASOURCE_USERNAME: ticketia_ci
           SPRING_DATASOURCE_PASSWORD: ticketia_ci
-          SPRING_RABBITMQ_USERNAME: ticketia_ci
-          SPRING_RABBITMQ_PASSWORD: ticketia_ci
         run: sh mvnw --batch-mode test -Dticketia.test.messaging=true
 
   frontend:
@@ -65,3 +53,5 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

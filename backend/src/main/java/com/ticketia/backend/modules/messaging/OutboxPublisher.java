@@ -34,7 +34,7 @@ public class OutboxPublisher {
                 .setMessageId(event.getEventId().toString())
                 .setHeader(TicketReceived.DELIVERY_VERSION_HEADER, event.getDeliveryVersion())
                 .build();
-        publisher.send(message, event.getFailedAt() != null);
+        publisher.send(message, event.hasFailed());
         event.markPublished();
     }
 }

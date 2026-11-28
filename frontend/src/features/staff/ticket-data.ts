@@ -8,6 +8,7 @@ export const departments = {
 
 export const statuses = {
   PENDING_TRIAGE: 'Pendente de triagem',
+  TRIAGE_FAILED: 'Falha na triagem',
   NEEDS_REVIEW: 'Em revisão',
   ROUTED: 'Encaminhado'
 } as const
@@ -30,10 +31,12 @@ export type TicketSummary = {
   created_at: string
   subject: string | null
   priority: keyof typeof priorities | null
+  triage_failed: boolean
 }
 
 export type TicketDetail = {
   ticket: TicketSummary
+  can_reprocess: boolean
   original_message: string
   classification: {
     category: Department | null
@@ -53,6 +56,13 @@ export type QueueMeta = {
   current_page: number
   last_page: number
   total: number
+}
+
+export type TicketOverview = {
+  received_today: number
+  automatically_classified: number
+  pending_review: number
+  by_department: { department: Department | null; total: number }[]
 }
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {

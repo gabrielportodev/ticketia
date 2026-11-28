@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { priorityLabel, statusLabel, type TicketSummary } from './ticket-data'
+import { priorityLabel, statusLabel, statuses, type TicketSummary } from './ticket-data'
 
 const statusStyles = {
   PENDENTE_TRIAGEM: 'bg-slate-100 text-slate-700',
@@ -13,16 +13,16 @@ const priorityStyles = {
   HIGH: 'bg-red-100 text-red-800'
 }
 
-export function StatusLabel({ value }: { value: TicketSummary['status'] }) {
+export function StatusLabel({ ticket }: { ticket: Pick<TicketSummary, 'status' | 'triage_failed'> }) {
   return (
     <span
       className={cn(
         'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
-        statusStyles[value]
+        ticket.triage_failed ? 'bg-error-surface text-destructive' : statusStyles[ticket.status]
       )}
     >
       <span aria-hidden className='size-1.5 shrink-0 rounded-full bg-current' />
-      {statusLabel(value)}
+      {ticket.triage_failed ? statuses.TRIAGE_FAILED : statusLabel(ticket.status)}
     </span>
   )
 }

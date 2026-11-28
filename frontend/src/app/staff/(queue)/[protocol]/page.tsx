@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import { Button } from '@/components/ui/button'
 import { queueFilters, queueHref, type QueueParams } from '@/features/staff/queue-navigation'
 import { readStaff } from '@/features/staff/staff-api'
-import { StaffNotice } from '@/features/staff/staff-notice'
+import { StaffNotice, StaffSuccessNotice } from '@/features/staff/staff-notice'
 import { isTicketProtocol, type TicketDetail } from '@/features/staff/ticket-data'
 import { StaffTicketDetail } from '@/features/staff/ticket-detail'
 
@@ -33,6 +33,7 @@ export default async function TicketDetailPage({
           <ArrowLeft aria-hidden /> Voltar à fila
         </Link>
       </Button>
+      {detail.ok && query.reprocessed === '1' && <StaffSuccessNotice>Reprocessamento solicitado.</StaffSuccessNotice>}
       {detail.ok ? (
         <StaffTicketDetail {...detail.value.data} filters={filters} />
       ) : (

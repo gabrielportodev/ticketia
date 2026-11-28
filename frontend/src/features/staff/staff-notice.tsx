@@ -1,6 +1,17 @@
-import { CircleAlert, Inbox } from 'lucide-react'
+import { CircleAlert, CircleCheck, Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { StaffRetryButton } from './staff-retry-button'
+
+export function StaffSuccessNotice({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role='status'
+      className='flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm font-semibold text-secondary-foreground'
+    >
+      <CircleCheck aria-hidden className='size-4 shrink-0' /> {children}
+    </p>
+  )
+}
 
 export function StaffNotice({
   title,
