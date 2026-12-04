@@ -68,3 +68,43 @@ No diretório `frontend/`, rode `npm run format:check`, `npm run lint` e `npm te
 Para rodar os testes no navegador, no diretório `frontend/`, instale o Chromium com `npx playwright install chromium`. Após `npm test` ou `npm run build`, rode `npm run test:browser`. O Playwright inicia o Next.js e o teste usa uma API local simulada para exercitar a interface autenticada.
 
 O frontend usa Prettier com dois espaços e ESLint. O Node.js descobre `tests/*.test.mjs` e o Playwright busca arquivos `*.spec.ts` em `tests/browser/`. Os testes Java usam JUnit, ficam em `backend/src/test/java` e seguem o padrão `*Tests.java`. Use nomes descritivos em inglês nos dois componentes.
+
+## Avaliação da classificação
+
+O conjunto contém 200 mensagens fictícias em português rotuladas pela intenção principal do cliente. Há 8 mensagens por setor no [conjunto de desenvolvimento](backend/src/test/resources/evaluation/development.tsv), reservado para ajustes de prompt ou da regra, e 32 por setor no [conjunto de avaliação](backend/src/test/resources/evaluation/holdout.tsv), usado para o resultado final.
+
+A comparação usa o classificador e o validador do backend. A regra de referência normaliza acentos e maiúsculas, conta palavras ou expressões distintas de cada setor e retorna `OTHER` quando há empate ou nenhuma correspondência.
+
+Configure a chave da Groq no `.env` da raiz. No diretório `backend/`, rode:
+
+```sh
+sh mvnw test -Dtest=ClassificationEvaluationTests -Dticketia.evaluation.split=development
+sh mvnw test -Dtest=ClassificationEvaluationTests -Dticketia.evaluation.split=holdout
+```
+
+Cada execução consulta a Groq sem acessar PostgreSQL ou RabbitMQ. O intervalo mínimo entre chamadas é de 2.100 ms e pode ser alterado com `-Dticketia.evaluation.interval-ms`. Em caso de HTTP 429, a avaliação tenta novamente até duas vezes por mensagem, respeitando o `Retry-After` quando a espera indicada é de até um minuto. Uma indicação acima de um minuto é registrada como falha. Os arquivos `target/classification-evaluation-<conjunto>.md` e `target/classification-evaluation-<conjunto>.tsv` contêm as métricas e as previsões individuais. A suíte padrão verifica a separação e a distribuição dos exemplos sem consultar a Groq. [Limites da Groq](https://console.groq.com/docs/rate-limits)
+
+A acurácia, a precisão, o recall e o F1 usam a categoria prevista. Uma resposta válida com pedido de revisão contribui para as métricas de categoria e reduz a cobertura do encaminhamento automático. Falhas do provedor e respostas inválidas entram na contagem de erros. A latência mede a decisão local por palavras-chave ou a última tentativa de chamada à IA com a validação. A espera entre chamadas, a fila e a persistência ficam fora da medição.
+
+### Resultado da avaliação
+
+Rodada de 28/11/2026 com `openai/gpt-oss-20b` na Groq e o prompt v1 do TicketIA, usando as mesmas 160 mensagens reservadas para os dois classificadores.
+
+| Classificador | Acurácia | Latência média | Mediana | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| IA | 83,13% (133/160) | 728,139 ms | 682,828 ms | 1.076,303 ms |
+| Palavras-chave | 32,50% (52/160) | 0,192 ms | 0,101 ms | 0,291 ms |
+
+| Setor (32 mensagens cada) | Precisão IA | Recall IA | F1 IA | Precisão palavras-chave | Recall palavras-chave | F1 palavras-chave |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `FINANCE` | 100,00% | 87,50% | 93,33% | 87,50% | 21,88% | 35,00% |
+| `ACCOUNT_ACCESS` | 100,00% | 93,75% | 96,77% | 100,00% | 9,38% | 17,14% |
+| `CANCELLATION` | 93,94% | 96,88% | 95,38% | 66,67% | 12,50% | 21,05% |
+| `SUPPORT` | 56,14% | 100,00% | 71,91% | 85,71% | 18,75% | 30,77% |
+| `OTHER` | 100,00% | 37,50% | 54,55% | 23,53% | 100,00% | 38,10% |
+
+- A IA classificou 20 das 32 mensagens de `OTHER` como `SUPPORT`. Esse par respondeu por 20 dos 27 erros de categoria. Uma pergunta sobre as cidades com escritório presencial é um exemplo (`holdout-130`). Houve também confusões entre recuperação de acesso e suporte (2), entre devolução de valores e cancelamento (2) e entre questões financeiras e suporte (2).
+- A regra retornou `OTHER` em 136 casos. Foram 104 erros desse tipo, sobretudo em recuperação de acesso e cancelamento, com 28 casos de cada. A frase “A partir do mês que vem quero parar de usar o serviço” foi um pedido de cancelamento que ficou sem correspondência na regra (`holdout-065`).
+- Na triagem automática, a IA encaminhou 152 chamados e acertou o setor de 126 deles (82,89% dos encaminhados). Pediu revisão em 8 casos. A rodada fez 61 retentativas após HTTP 429 e completou as 160 classificações com respostas válidas.
+
+As métricas descrevem uma rodada sobre exemplos fictícios com distribuição balanceada. A frequência de cada setor e os tempos de fila em operação ficam fora dessa medição.

@@ -1,0 +1,161 @@
+department	message
+FINANCE	O extrato mostra dois débitos de 39,90 feitos no mesmo minuto.
+FINANCE	Vocês conseguem dividir em três vezes o valor anual?
+FINANCE	Paguei pelo QR e mesmo assim consta em aberto.
+FINANCE	A empresa precisa da NF com a razão social corrigida.
+FINANCE	O banco aprovou a transação, porém aqui aparece que deu recusada.
+FINANCE	Vocês podem emitir um recibo em nome de outra pessoa?
+FINANCE	A soma dos itens não bate com o total da mensalidade.
+FINANCE	Depois que solicitei o cancelamento, apareceu um desconto no meu saldo. Quero que devolvam o valor.
+FINANCE	O abatimento prometido pela equipe comercial não entrou neste mês.
+FINANCE	Podem confirmar se o estorno foi para o cartão antigo?
+FINANCE	O pagamento foi debitado da conta errada e quero alterar o débito automático.
+FINANCE	O valor veio em dólar, mas contratei pelo preço em reais.
+FINANCE	Esse lançamento de vocês no meu extrato é de qual pedido?
+FINANCE	Mandei o dinheiro para a chave errada e preciso regularizar o pedido.
+FINANCE	Posso quitar o restante do ano sem esperar a próxima data?
+FINANCE	Queria o documento que prova o que paguei entre janeiro e março.
+FINANCE	Recebi um link para pagar, mas queria usar dois cartões.
+FINANCE	Solicitei troca de vencimento e agora aparecem dois valores diferentes no mesmo mês.
+FINANCE	O meu cupom de 20% foi aceito na tela e sumiu no total.
+FINANCE	Bom dia, a cobranca do cartao veio no dobro dnv.
+FINANCE	Já tenho acesso ao portal. Só falta corrigirem o valor que saiu da minha conta.
+FINANCE	Desisti da compra ontem. O pedido já foi encerrado, só preciso saber quando o dinheiro retorna.
+FINANCE	O comprovante diz liquidado, mas vocês me mandaram lembrete de atraso.
+FINANCE	Tem um valor no meu cartão com o nome de vocês que eu não autorizei.
+FINANCE	A fatura abre, mas o número que eu entrego ao banco para pagar está ilegível. Podem enviar outra via?
+FINANCE	Minha mensalidade aumentou de quarenta para sessenta sem aviso. Por quê?
+FINANCE	Fiz uma transferência a mais por engano. Podem devolver a diferença?
+FINANCE	Precisamos da relação das notas emitidas para fechar o trimestre.
+FINANCE	Vocês passaram o pedido na função crédito, eu tinha pedido débito.
+FINANCE	O crédito que ofereceram no mês passado ainda não aparece no saldo.
+FINANCE	Desde que troquei de agência, as parcelas deixaram de sair da conta automaticamente.
+FINANCE	Houve uma cobrança por um assento que nunca foi habilitado. Podem ajustar?
+ACCOUNT_ACCESS	Perdi o celular que gerava os números do autenticador.
+ACCOUNT_ACCESS	O código chega no telefone de uma pessoa que saiu da empresa.
+ACCOUNT_ACCESS	O convite de primeiro acesso já chegou vencido.
+ACCOUNT_ACCESS	Depois de confirmar minha identidade, ele volta para a página de identificação.
+ACCOUNT_ACCESS	Não lembro com qual endereço me registrei.
+ACCOUNT_ACCESS	Dá para desbloquear meu usuário depois que errei a combinação várias vezes?
+ACCOUNT_ACCESS	Aparece “usuário inexistente” quando tento iniciar uma sessão.
+ACCOUNT_ACCESS	Reinstalei o app e não consigo confirmar que sou eu.
+ACCOUNT_ACCESS	O botão entrar fica cinza mesmo com todos os dados preenchidos.
+ACCOUNT_ACCESS	Tenho a senha certa, mas diz que minha sessão foi invalidada assim que entro.
+ACCOUNT_ACCESS	Posso trocar o número para onde vocês mandam o PIN?
+ACCOUNT_ACCESS	Perdi minha caixa de e-mail e não consigo receber o link para voltar à conta.
+ACCOUNT_ACCESS	Não preciso trocar de plano. Preciso recuperar minha conta.
+ACCOUNT_ACCESS	Cobrou normalmente, mas minhas credenciais ainda aparecem como inválidas.
+ACCOUNT_ACCESS	O acesso com a conta do trabalho só funciona para os meus colegas.
+ACCOUNT_ACCESS	Minha conta está suspensa e nem consigo abrir meu perfil para descobrir o motivo.
+ACCOUNT_ACCESS	As respostas de recuperação não funcionam. Tem como validar de outro jeito?
+ACCOUNT_ACCESS	O endereço que aparece na tela de entrada está com um caractere errado.
+ACCOUNT_ACCESS	Quando clico em entrar com Google, escolho a conta e volto para o mesmo lugar.
+ACCOUNT_ACCESS	Recebi um aviso de entrada desconhecida e quero proteger a minha conta.
+ACCOUNT_ACCESS	Não tenho mais os códigos de reserva para passar pela confirmação.
+ACCOUNT_ACCESS	Minha esposa consegue entrar pelo mesmo navegador, comigo dá erro de credenciais.
+ACCOUNT_ACCESS	Oi, n consigo logar. Troquei de num e o SMS vai pro antigo.
+ACCOUNT_ACCESS	O e-mail já está cadastrado, só que não consigo provar que o cadastro é meu.
+ACCOUNT_ACCESS	O CAPTCHA da tela de entrada entra em loop e nunca consigo me identificar.
+ACCOUNT_ACCESS	Criei uma conta com o endereço da escola, que desativaram ontem. Quero voltar a entrar.
+ACCOUNT_ACCESS	Saí da sessão no notebook e agora não lembro como usava a chave de acesso.
+ACCOUNT_ACCESS	Parece que outra pessoa alterou meus dados de entrada. Como recupero?
+ACCOUNT_ACCESS	No cadastro novo, o link de ativação diz que já foi usado e o perfil continua inativo.
+ACCOUNT_ACCESS	Eu só sei meu apelido de usuário. Como descubro qual e-mail está vinculado?
+ACCOUNT_ACCESS	Depois da troca de domínio da empresa, nossas contas antigas não autenticam.
+ACCOUNT_ACCESS	A recuperação pelo telefone mostra um número que não é meu. Podem verificar?
+CANCELLATION	A partir do mês que vem quero parar de usar o serviço.
+CANCELLATION	Podem dar baixa no meu plano anual na data de vencimento?
+CANCELLATION	Quero continuar até sexta e depois tirar a assinatura.
+CANCELLATION	Não vou mais precisar das cinco licenças. Pode descontinuar todas.
+CANCELLATION	Terminou meu projeto e quero sair antes que vire outro período.
+CANCELLATION	Por favor, desliguem o produto quando acabar a avaliação gratuita.
+CANCELLATION	Mudei de fornecedor e preciso formalizar o fim do contrato.
+CANCELLATION	Só quero parar as próximas mensalidades. A deste mês pode ficar.
+CANCELLATION	Eu já paguei o mês e quero que a contratação termine daqui a quinze dias.
+CANCELLATION	Sem pedir devolução, como eu desativo o plano?
+CANCELLATION	Já retirei o aplicativo. Falta finalizar o vínculo com vocês.
+CANCELLATION	Pedi o encerramento pelo chat ontem. Podem confirmar se foi processado?
+CANCELLATION	Consigo manter o serviço principal e encerrar só o pacote adicional?
+CANCELLATION	Tem como deixar programada a última data de uso para dia 30?
+CANCELLATION	Queria sair do plano familiar sem mexer no plano de quem ficou.
+CANCELLATION	A empresa vai fechar e precisamos rescindir a contratação.
+CANCELLATION	O app trava ao pedir desligamento. Faça o encerramento por aqui, por favor.
+CANCELLATION	Não consigo entrar, mas minha única solicitação é terminar o serviço.
+CANCELLATION	Podem retirar meu plano antes que ele passe de teste para pago?
+CANCELLATION	Deixa o acesso ativo até vencer e depois não renova.
+CANCELLATION	Oi queria cancelar meu plno hj ainda pfv.
+CANCELLATION	Me disseram que tenho de desistir por escrito. Aceitam esta mensagem?
+CANCELLATION	Vendemos a loja e queremos desativar a assinatura ligada a ela.
+CANCELLATION	Aparece uma data para o próximo ciclo. Preciso encerrar antes disso.
+CANCELLATION	Já confirmei que não vou seguir. Por que o serviço continua marcado como ativo?
+CANCELLATION	Ainda dá para voltar atrás na contratação feita há duas horas?
+CANCELLATION	Para encerrar, mando algum documento ou basta confirmar por aqui?
+CANCELLATION	Quero encerrar só o plano de teste e manter meu cadastro para depois.
+CANCELLATION	Troquei de ferramenta e quero desligar a extensão paga que ficou ativa.
+CANCELLATION	Pode registrar minha rescisão com vigência no primeiro dia do mês que vem?
+CANCELLATION	Preciso de um protocolo que comprove que pedi o fim do serviço.
+CANCELLATION	O atendimento me ofereceu desconto, mas prefiro interromper a assinatura.
+SUPPORT	O PDF gerado está cortando a última página.
+SUPPORT	A pesquisa só acha itens pelo título completo.
+SUPPORT	Arrastei os arquivos para a janela e nenhum entrou na lista.
+SUPPORT	Queria ver os resultados das filiais em uma única tela. Como configuro?
+SUPPORT	Toda vez que salvo, volta para o valor anterior.
+SUPPORT	As datas do calendário aparecem um dia adiantadas no celular.
+SUPPORT	O mesmo aviso aparece seis vezes depois que concluo uma tarefa.
+SUPPORT	O link enviado pelo painel abre em branco para todos os destinatários.
+SUPPORT	O gráfico vai de zero a zero mesmo com registros na tabela.
+SUPPORT	Um relatório de pagamentos abre normalmente. Só o download dele falha.
+SUPPORT	As imagens anexadas ficam giradas depois de enviar.
+SUPPORT	Como altero o fuso horário usado para agendar tarefas?
+SUPPORT	Nosso conector envia notificações duplicadas quando o pedido é atualizado.
+SUPPORT	Na importação da planilha, as colunas de data e nome trocam de lugar.
+SUPPORT	Não quero cancelar. Quero que a tela de assinatura volte a carregar.
+SUPPORT	Pq o app fecha qdo eu clico no sino?
+SUPPORT	Consigo entrar na conta. Quando abro o relatório, dá erro 500.
+SUPPORT	Abrir um item pelo teclado funciona, mas fechar pelo Escape parou.
+SUPPORT	Como crio uma visualização que mostre somente tarefas sem responsável?
+SUPPORT	Depois que mudamos o idioma, parte da interface ficou em branco.
+SUPPORT	Quando escolho intervalo personalizado, o calendário não deixa selecionar o mês anterior.
+SUPPORT	Minhas alterações somem depois que aperto atualizar a página.
+SUPPORT	Ao gerar uma imagem, a prévia fica nítida e o arquivo sai pixelado.
+SUPPORT	A API responde sucesso, mas o evento não aparece no histórico da integração.
+SUPPORT	O app mostra registros antigos enquanto a página web mostra os atuais.
+SUPPORT	A opção de reordenar as colunas só funciona na primeira tentativa.
+SUPPORT	Nunca chega o lembrete de um prazo configurado. As demais notificações chegam.
+SUPPORT	O relatório por setor deixa de contar chamados quando o nome tem acento.
+SUPPORT	Como coloco duas pessoas como responsáveis pela mesma tarefa?
+SUPPORT	Quando edito uma linha, o sistema altera outra com o mesmo título.
+SUPPORT	Um leitor de tela não anuncia os botões no modal de anexos.
+SUPPORT	Minha fatura abre certinho, mas qualquer janela de ajuda fecha sozinha.
+OTHER	Estamos organizando uma feira universitária e queríamos convidar a equipe para uma palestra.
+OTHER	Em que cidades vocês têm escritório presencial?
+OTHER	Qual área responde pedidos para uso da marca em artigos acadêmicos?
+OTHER	Me indicaram vocês. Posso marcar uma demonstração antes de decidir?
+OTHER	Obrigado pela atenção de ontem. Deu tudo certo.
+OTHER	A empresa publica calendário de webinars?
+OTHER	Vocês têm programa de revenda no interior?
+OTHER	Queria deixar como sugestão um tema com contraste maior.
+OTHER	Gostaria de saber se existe vaga de estágio em design.
+OTHER	Rodamos um podcast e queríamos ouvir alguém do time sobre o mercado.
+OTHER	Têm um canal para doação de licenças para ONGs?
+OTHER	Qual a política geral de tratamento de dados de visitantes?
+OTHER	Recebi um comunicado de vocês e gostaria de conferir se é oficial.
+OTHER	Dá para receber o boletim de novidades por e-mail?
+OTHER	Quem devo procurar para solicitar permissão para citar o logotipo?
+OTHER	Estamos fazendo um levantamento para um trabalho de graduação. Podem responder a pesquisa?
+OTHER	Oi, alguém consegue dizer se vocês atendem em espanhol?
+OTHER	Muito bom o atendimento da Júlia. Conseguem repassar meu agradecimento?
+OTHER	Tem alguma comunidade oficial de usuários?
+OTHER	Sou fornecedor de material de escritório e queria falar com compras.
+OTHER	Em quais países vocês oferecem atendimento?
+OTHER	Onde vejo as datas de lançamento de produtos novos?
+OTHER	Aceitam patrocinadores para os encontros da comunidade?
+OTHER	Qual é o nome jurídico da empresa para constar numa referência bibliográfica?
+OTHER	Vocês têm política de presente para parceiros?
+OTHER	Pretendo visitar a sede amanhã. Como chego de transporte público?
+OTHER	Podem indicar alguma apresentação pública sobre a história da empresa?
+OTHER	Por engano mandei um bom dia aqui. Podem desconsiderar.
+OTHER	Quero sugerir que vocês criem uma versão da interface para quiosque.
+OTHER	Qual canal recebe convites para bancas de conclusão de curso?
+OTHER	Se eu quiser divulgar a empresa numa lista de ferramentas, têm uma descrição oficial?
+OTHER	Boa tarde. Gostaria de entender o que vocês fazem antes de marcar uma conversa.

@@ -1,0 +1,41 @@
+department	message
+FINANCE	Por que veio uma cobrança depois que mudei de plano?
+FINANCE	O boleto venceu ontem. Você consegue gerar a segunda via?
+FINANCE	Não encontrei a nota fiscal do mês passado.
+FINANCE	Tem como trocar o cartão usado na renovação?
+FINANCE	O reembolso foi aprovado, mas o dinheiro ainda não caiu.
+FINANCE	Preciso do comprovante de pagamento para a contabilidade.
+FINANCE	Minha fatura mostra a mesma mensalidade em duas linhas.
+FINANCE	Fiz um pix e o pagamento segue como pendente.
+ACCOUNT_ACCESS	O link de redefinição da senha já abre como expirado.
+ACCOUNT_ACCESS	Não recebi o código de verificação do login.
+ACCOUNT_ACCESS	Meu cadastro está vinculado a um e-mail que não uso mais.
+ACCOUNT_ACCESS	A autenticação em duas etapas ficou no aparelho antigo.
+ACCOUNT_ACCESS	Consigo abrir a página, mas não consigo entrar na conta.
+ACCOUNT_ACCESS	Minha conta foi bloqueada depois de várias tentativas.
+ACCOUNT_ACCESS	Esqueci a senha e preciso voltar a acessar o painel.
+ACCOUNT_ACCESS	O botão de login sempre me manda para a tela inicial.
+CANCELLATION	Pode cancelar minha assinatura no fim deste mês?
+CANCELLATION	Só quero impedir a renovação automática.
+CANCELLATION	Saí do teste gratuito e não quero virar assinante.
+CANCELLATION	Qual é o prazo para encerrar o contrato sem multa?
+CANCELLATION	Desative o plano extra que contratei semana passada.
+CANCELLATION	Onde eu confirmo o cancelamento do serviço?
+CANCELLATION	Quero encerrar minha conta definitivamente.
+CANCELLATION	Já pedi para cancelar o plano. A assinatura ainda consta ativa.
+SUPPORT	A tela de relatórios fica branca quando clico em atualizar.
+SUPPORT	O aplicativo travou ao enviar meu anexo.
+SUPPORT	Como faço para exportar a lista em CSV?
+SUPPORT	A integração com meu calendário não sincroniza os eventos.
+SUPPORT	A busca retorna erro se eu pesquisar com aspas.
+SUPPORT	O filtro do painel inclui resultados de fora do período.
+SUPPORT	As notificações do aplicativo pararam de funcionar.
+SUPPORT	Como adiciono uma coluna na tabela do relatório?
+OTHER	Vocês aceitam proposta de parceria para um evento?
+OTHER	Quero trabalhar com vocês. Onde envio o currículo?
+OTHER	Qual é o horário do atendimento nos feriados?
+OTHER	Podem encaminhar meu elogio para a equipe?
+OTHER	Vocês têm uma apresentação comercial para empresas?
+OTHER	Gostaria de sugerir um modo escuro para o portal.
+OTHER	Sou da imprensa e queria marcar uma entrevista.
+OTHER	Onde encontro o endereço da sede para enviar uma carta?
