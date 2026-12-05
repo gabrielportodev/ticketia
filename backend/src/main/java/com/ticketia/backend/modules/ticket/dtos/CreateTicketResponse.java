@@ -11,7 +11,8 @@ public record CreateTicketResponse(
         UUID protocol,
         TicketStatus status,
         @JsonProperty("created_at")
-        Instant createdAt
+        Instant createdAt,
+        @JsonProperty("access_key") String accessKey
         ) {
 
 }

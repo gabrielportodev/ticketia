@@ -28,7 +28,11 @@ public final class StaffTicketResponses {
 
     public record Detail(Summary ticket, @JsonProperty("original_message") String originalMessage,
             Classification classification, List<RoutingChange> history,
-            @JsonProperty("can_reprocess") boolean canReprocess) {
+            @JsonProperty("can_reprocess") boolean canReprocess, @JsonProperty("can_reply") boolean canReply, Reply reply) {
+    }
+
+    public record Reply(String message, @JsonProperty("sent_by") String sentBy,
+            @JsonProperty("sent_at") Instant sentAt) {
     }
 
     public record Classification(String category, String priority, String subject,

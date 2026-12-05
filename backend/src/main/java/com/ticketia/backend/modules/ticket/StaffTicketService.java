@@ -1,5 +1,6 @@
 package com.ticketia.backend.modules.ticket;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Classificat
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.DepartmentTotal;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Detail;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Overview;
+import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Reply;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.RoutingChange;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Summary;
 
@@ -37,6 +39,7 @@ class StaffTicketService {
     private final ClassificationRepository classifications;
     private final TicketRoutingHistoryRepository history;
     private final TicketOutboxRepository outbox;
+    private final TicketReplyRepository replies;
 
     @Transactional(readOnly = true)
     public Page<Summary> list(StaffAccess access, Department department, TicketStatus status,
@@ -85,10 +88,14 @@ class StaffTicketService {
                         change.getPreviousDepartment(), change.getNewDepartment()))
                 .toList();
 
+        var reply = replies.findById(protocol)
+                .map(sent -> new Reply(sent.getMessage(), sent.getSentBy(), sent.getSentAt()))
+                .orElse(null);
+
         return new Detail(summary(ticket, classification, triageFailed), ticket.getOriginalMessage(),
                 classification == null ? null : new Classification(classification.getCategory(),
                         classification.getPriority(), classification.getSubject(), classification.getReviewReason()),
-                changes, canReprocess);
+                changes, canReprocess, ticket.getAccessKeyHash() != null && reply == null, reply);
     }
 
     @Transactional
@@ -103,6 +110,21 @@ class StaffTicketService {
         history.save(new TicketRoutingChange(protocol, access.username(), ticket.getDepartment(), destination));
         ticket.setDepartment(destination);
         ticket.setStatus(TicketStatus.ROUTED);
+    }
+
+    /** Serializes publishing with routing and prevents replacing an already published reply. */
+    @Transactional
+    public void reply(StaffAccess access, UUID protocol, String message) {
+        var ticket = tickets.findByProtocol(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
+                .orElseThrow(this::notFound);
+        if (ticket.getAccessKeyHash() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este atendimento não tem uma chave de consulta.");
+        }
+        if (replies.existsById(protocol)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este atendimento já tem uma resposta enviada.");
+        }
+
+        replies.save(new TicketReply(protocol, message.strip(), access.username(), Instant.now()));
     }
 
     @Transactional

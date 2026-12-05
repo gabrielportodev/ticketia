@@ -78,6 +78,70 @@ class StaffTicketIntegrationTests {
     private JdbcTemplate jdbc;
 
     @Test
+    void publishesAnAuditedReplyOnlyToTheCustomerWithTheAccessKey() throws Exception {
+        var receipt = mvc.perform(post("/tickets").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Minha cobrança está duplicada.\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        var data = json.readTree(receipt.getContentAsByteArray()).required("data");
+        UUID protocol = UUID.fromString(data.required("protocol").asString());
+        String accessKey = data.required("access_key").asString();
+
+        assertThat(accessKey).matches("[A-Za-z0-9_-]{43}");
+        assertThat(tickets.findById(protocol).orElseThrow().getAccessKeyHash())
+                .isEqualTo(TicketAccessKey.hash(accessKey))
+                .isNotEqualTo(accessKey);
+
+        var reviewer = login("reviewer", "reviewer-test");
+        var reviewerCsrf = csrf(reviewer);
+        var financeCsrf = csrf(login("finance", "finance-test"));
+        String path = "/staff/tickets/{protocol}/reply";
+        String message = "{\"message\":\"  Corrigimos sua cobrança.  \"}";
+        var lookup = post("/tickets/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("protocol", protocol, "access_key", accessKey)));
+        mvc.perform(lookup).andExpect(status().isOk()).andExpect(jsonPath("$.data.reply").doesNotExist());
+
+        mvc.perform(post(path, protocol).session(financeCsrf.session())
+                .header(financeCsrf.header(), financeCsrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(message))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(path, protocol).session(reviewer)
+                .contentType(MediaType.APPLICATION_JSON).content(message))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path, protocol).session(reviewerCsrf.session())
+                .header(reviewerCsrf.header(), reviewerCsrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path, protocol).session(reviewerCsrf.session())
+                .header(reviewerCsrf.header(), reviewerCsrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(message))
+                .andExpect(status().isCreated());
+        mvc.perform(post(path, protocol).session(reviewerCsrf.session())
+                .header(reviewerCsrf.header(), reviewerCsrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Outra resposta\"}"))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/staff/tickets/{protocol}", protocol).session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.can_reply").value(false))
+                .andExpect(jsonPath("$.data.reply.sent_by").value("reviewer"))
+                .andExpect(jsonPath("$.data.reply.sent_at").isString())
+                .andExpect(jsonPath("$.data.access_key").doesNotExist());
+        mvc.perform(post("/tickets/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("protocol", protocol, "access_key", TicketAccessKey.generate()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.data").doesNotExist());
+        mvc.perform(post("/tickets/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("protocol", protocol))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(lookup)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reply.message").value("Corrigimos sua cobrança."))
+                .andExpect(jsonPath("$.data.reply.sent_at").isString())
+                .andExpect(jsonPath("$.data.reply.sent_by").doesNotExist())
+                .andExpect(jsonPath("$.data.original_message").doesNotExist());
+    }
+
+    @Test
     void requiresAuthenticationAndCsrfForStaffRequests() throws Exception {
         mvc.perform(get("/staff/tickets"))
                 .andExpect(status().isUnauthorized());

@@ -11,18 +11,18 @@ import { TicketReceipt } from './ticket-receipt'
 
 export function TicketForm() {
   const [message, setMessage] = useState('')
-  const { pending, error, protocol, submit, clearError, reset } = useTicketSubmission()
+  const { pending, error, receipt, submit, clearError, reset } = useTicketSubmission()
   const receiptTitle = useRef<HTMLHeadingElement>(null)
   const messageInput = useRef<HTMLTextAreaElement>(null)
   const focusMessage = useRef(false)
 
   useEffect(() => {
-    if (protocol) receiptTitle.current?.focus()
+    if (receipt) receiptTitle.current?.focus()
     else if (focusMessage.current) {
       messageInput.current?.focus()
       focusMessage.current = false
     }
-  }, [protocol])
+  }, [receipt])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,8 +37,8 @@ export function TicketForm() {
 
   return (
     <Card id='new-ticket' tabIndex={-1} className='focus-visible:outline-2 focus-visible:outline-ring'>
-      {protocol ? (
-        <TicketReceipt protocol={protocol} titleRef={receiptTitle} onNewTicket={handleNewTicket} />
+      {receipt ? (
+        <TicketReceipt receipt={receipt} titleRef={receiptTitle} onNewTicket={handleNewTicket} />
       ) : (
         <form onSubmit={handleSubmit} aria-busy={pending}>
           <h2 className='mb-4 text-xl font-semibold tracking-tight'>Nova solicitação</h2>

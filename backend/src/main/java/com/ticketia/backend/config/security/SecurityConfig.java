@@ -15,13 +15,14 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
-        var createTicket = PathPatternRequestMatcher.withDefaults()
-                .matcher(HttpMethod.POST, "/tickets");
+        var paths = PathPatternRequestMatcher.withDefaults();
+        var createTicket = paths.matcher(HttpMethod.POST, "/tickets");
+        var lookupTicket = paths.matcher(HttpMethod.POST, "/tickets/lookup");
 
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(createTicket))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(createTicket, lookupTicket))
                 .authorizeHttpRequests(access -> access
-                        .requestMatchers(createTicket).permitAll()
+                        .requestMatchers(createTicket, lookupTicket).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())

@@ -12,6 +12,12 @@ Se a IA falhar, a outbox agenda até três retentativas após 1, 2 e 4 segundos.
 
 A fila mostra os recebidos no dia em horário de São Paulo, os chamados encaminhados pela triagem automática, os que estão em revisão e a distribuição por setor. Os indicadores respeitam o acesso da conta e o filtro de setor. A distribuição também mostra os chamados sem setor quando o revisor consulta a fila geral.
 
+## Resposta pelo portal
+
+O comprovante de um novo atendimento exibe o protocolo e uma chave de consulta. O cliente guarda os dois dados e os informa em `/track` para verificar se já há resposta. A chave aparece apenas no comprovante: o backend guarda seu hash e a consulta recebe os dados no corpo da requisição, não no endereço da página.
+
+No detalhe do atendimento, um atendente autorizado pode escrever, revisar e enviar uma resposta. O envio publica o texto no portal e registra o usuário e o horário. Cada atendimento aceita uma resposta, sem edição após o envio. Chamados anteriores à introdução da chave continuam acessíveis à equipe, mas não recebem respostas pelo portal.
+
 ## Stack
 
 - **Backend** — Java 21, Spring Boot, PostgreSQL 16+ e Flyway.

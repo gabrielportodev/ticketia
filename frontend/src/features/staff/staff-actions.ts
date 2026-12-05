@@ -78,3 +78,31 @@ export async function reprocessTicket(protocol: string, filters: QueueSelection)
 
   redirect(queueHref(filters, { protocol, notice: 'reprocessed' }))
 }
+
+/** Publishes the reviewed text through the authenticated staff API. */
+export async function sendTicketReply(
+  protocol: string,
+  filters: QueueSelection,
+  _previous: string | null,
+  formData: FormData
+) {
+  if (!isTicketProtocol(protocol)) return 'Atendimento não encontrado.'
+
+  const value = formData.get('message')
+  const message = typeof value === 'string' ? value.trim() : ''
+  if (!message || message.length > 4000) return 'Informe uma resposta de até 4.000 caracteres.'
+
+  const response = await mutateStaff(`/tickets/${protocol}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message })
+  }).catch(() => null)
+
+  if (!response) return unavailable
+  if (response.status === 401 || response.status === 403) redirect('/staff/login')
+  if (response.status === 404) return ticketUnavailable
+  if (response.status === 409) return 'A resposta não pode mais ser enviada. Atualize o atendimento para conferir.'
+  if (!response.ok) return 'Não foi possível enviar a resposta. Tente novamente.'
+
+  redirect(queueHref(filters, { protocol, notice: 'replied' }))
+}

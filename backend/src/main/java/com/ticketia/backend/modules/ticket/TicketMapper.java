@@ -12,7 +12,7 @@ public class TicketMapper {
         return new TicketEntity(request.message());
     }
 
-    public CreateTicketResponse toResponse(TicketEntity ticket) {
-        return new CreateTicketResponse(ticket.getProtocol(), ticket.getStatus(), ticket.getCreatedAt());
+    public CreateTicketResponse toResponse(TicketEntity ticket, String accessKey) {
+        return new CreateTicketResponse(ticket.getProtocol(), ticket.getStatus(), ticket.getCreatedAt(), accessKey);
     }
 }

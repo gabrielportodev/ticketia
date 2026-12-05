@@ -123,6 +123,8 @@ function ticket(protocol: string, originalMessage: string, overrides: Partial<Ti
     ticket: summary,
     original_message: originalMessage,
     can_reprocess: summary.triage_failed,
+    can_reply: true,
+    reply: null,
     classification: null,
     history: []
   }

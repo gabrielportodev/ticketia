@@ -1,5 +1,7 @@
 package com.ticketia.backend.shared.exceptions;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,8 +25,10 @@ class StaffTicketErrorHandler {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    ApiResponse<Void> handleInvalidDepartment() {
-        return ApiResponse.error("Informe um setor de destino válido.");
+    ApiResponse<Void> handleInvalidBody(HttpServletRequest request) {
+        return ApiResponse.error(request.getRequestURI().endsWith("/reply")
+                ? "Informe uma resposta de até 4.000 caracteres."
+                : "Informe um setor de destino válido.");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

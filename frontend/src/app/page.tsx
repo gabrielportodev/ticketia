@@ -9,7 +9,10 @@ export default function Home() {
   return (
     <div className='flex min-h-screen flex-col'>
       <PortalHeader>
-        <nav aria-label='Portal do cliente'>
+        <nav aria-label='Portal do cliente' className='flex min-w-0 flex-wrap justify-end'>
+          <Button asChild variant='ghost' className='h-auto min-h-11 px-2 text-right whitespace-normal'>
+            <Link href='/track'>Consultar atendimento</Link>
+          </Button>
           <Button asChild variant='ghost' className='h-11 px-2 text-muted-foreground'>
             <a href='#ticket-guide'>
               Como funciona <ArrowDown aria-hidden />

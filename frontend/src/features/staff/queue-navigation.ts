@@ -14,7 +14,7 @@ export function queueFilters(params: QueueParams, reviewer = true) {
 
 export function queueHref(
   filters: QueueSelection,
-  { protocol, notice }: { protocol?: string; notice?: 'updated' | 'reprocessed' } = {}
+  { protocol, notice }: { protocol?: string; notice?: 'updated' | 'reprocessed' | 'replied' } = {}
 ) {
   const pathname = protocol ? `/staff/${protocol}` : '/staff'
   const query = new URLSearchParams()

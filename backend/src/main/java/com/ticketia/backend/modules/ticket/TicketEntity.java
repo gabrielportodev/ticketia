@@ -46,4 +46,8 @@ public class TicketEntity {
 
     @Setter
     private String department;
+
+    @Setter(AccessLevel.PACKAGE)
+    @Column(name = "access_key_hash", length = 64)
+    private String accessKeyHash;
 }

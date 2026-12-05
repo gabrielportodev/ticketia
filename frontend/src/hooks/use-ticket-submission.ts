@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { getTicketError, createTicket } from '@/lib/api/tickets'
+import type { CreateTicketResponse } from '@/types/ticket'
 import { createTicketSchema } from '@/schemas/ticket'
 
 export function useTicketSubmission() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [protocol, setProtocol] = useState('')
+  const [receipt, setReceipt] = useState<CreateTicketResponse | null>(null)
 
   async function submit(message: string) {
     if (pending) return
@@ -20,7 +21,7 @@ export function useTicketSubmission() {
     setError('')
 
     try {
-      setProtocol(await createTicket(validation.data.message))
+      setReceipt(await createTicket(validation.data.message))
     } catch (submissionError) {
       setError(getTicketError(submissionError))
     } finally {
@@ -33,9 +34,9 @@ export function useTicketSubmission() {
   }
 
   function reset() {
-    setProtocol('')
+    setReceipt(null)
     clearError()
   }
 
-  return { pending, error, protocol, submit, clearError, reset }
+  return { pending, error, receipt, submit, clearError, reset }
 }

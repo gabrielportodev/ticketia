@@ -59,6 +59,8 @@ public interface TicketRepository extends JpaRepository<TicketEntity, UUID> {
             @Param("ownDepartment") String ownDepartment, @Param("department") String department,
             @Param("dayStart") Instant dayStart, @Param("dayEnd") Instant dayEnd);
 
+    boolean existsByProtocolAndAccessKeyHash(UUID protocol, String accessKeyHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TicketEntity> findByProtocol(UUID protocol);
 

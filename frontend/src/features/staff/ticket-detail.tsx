@@ -4,6 +4,7 @@ import type { QueueSelection } from './queue-navigation'
 import { TicketReprocessForm, TicketRoutingForm } from './staff-forms'
 import { departmentLabel, formatDate, type TicketDetail } from './ticket-data'
 import { PriorityLabel, StatusLabel } from './ticket-labels'
+import { TicketReplyForm } from './ticket-reply-form'
 
 const reviewReasons = {
   INVALID_RESPONSE: 'A resposta da IA era inválida.',
@@ -16,6 +17,8 @@ export function StaffTicketDetail({
   can_reprocess: canReprocess,
   classification,
   history,
+  reply,
+  can_reply: canReply,
   filters
 }: TicketDetail & { filters: QueueSelection }) {
   return (
@@ -75,6 +78,27 @@ export function StaffTicketDetail({
             </section>
           </div>
         </div>
+      </Card>
+      <Card>
+        <section aria-labelledby='reply-title' className='space-y-3'>
+          <h2 id='reply-title' className='text-lg font-semibold tracking-tight'>
+            Resposta ao cliente
+          </h2>
+          {reply ? (
+            <>
+              <p className='text-sm text-muted-foreground'>
+                Enviada por {reply.sent_by} em <time dateTime={reply.sent_at}>{formatDate(reply.sent_at)}</time>
+              </p>
+              <p className='leading-relaxed wrap-anywhere whitespace-pre-wrap'>{reply.message}</p>
+            </>
+          ) : canReply ? (
+            <TicketReplyForm protocol={ticket.protocol} filters={filters} />
+          ) : (
+            <p className='text-sm text-muted-foreground'>
+              Este atendimento foi criado sem chave de consulta e não pode receber resposta pelo portal.
+            </p>
+          )}
+        </section>
       </Card>
       <RoutingHistory history={history} />
     </section>

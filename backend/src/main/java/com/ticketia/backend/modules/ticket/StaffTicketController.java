@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -70,6 +72,16 @@ public class StaffTicketController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     void reprocess(Authentication authentication, @PathVariable UUID protocol) {
         tickets.reprocess(StaffAccess.from(authentication), protocol);
+    }
+
+    @PostMapping("/{protocol}/reply")
+    @ResponseStatus(HttpStatus.CREATED)
+    void reply(Authentication authentication, @PathVariable UUID protocol,
+            @Valid @RequestBody ReplyRequest request) {
+        tickets.reply(StaffAccess.from(authentication), protocol, request.message());
+    }
+
+    record ReplyRequest(@NotBlank @Size(max = 4000) String message) {
     }
 
     record RouteRequest(@NotNull Department department) {

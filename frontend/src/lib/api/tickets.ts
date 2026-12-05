@@ -7,16 +7,23 @@ const ticketErrorMessages = {
   default: 'Não foi possível confirmar o envio. Sua mensagem continua aqui.'
 }
 
-export async function createTicket(message: string): Promise<string> {
+export async function createTicket(message: string): Promise<CreateTicketResponse> {
   const { data, status } = await axios.post<ApiResponse<CreateTicketResponse>>('/api/tickets', { message })
 
-  const protocol = data?.data?.protocol
+  const receipt = data?.data
 
-  if (status !== 201 || data?.success !== true || typeof protocol !== 'string' || !protocol.trim()) {
+  if (
+    status !== 201 ||
+    data?.success !== true ||
+    typeof receipt?.protocol !== 'string' ||
+    !receipt.protocol.trim() ||
+    typeof receipt.access_key !== 'string' ||
+    !receipt.access_key.trim()
+  ) {
     throw new Error('Unconfirmed ticket')
   }
 
-  return protocol
+  return receipt
 }
 
 export function getTicketError(error: unknown): string {

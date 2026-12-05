@@ -37,6 +37,8 @@ export type TicketSummary = {
 export type TicketDetail = {
   ticket: TicketSummary
   can_reprocess: boolean
+  can_reply: boolean
+  reply: { message: string; sent_by: string; sent_at: string } | null
   original_message: string
   classification: {
     category: Department | null
