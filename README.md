@@ -2,105 +2,55 @@
 
 ## Sobre
 
-O TicketIA registra mensagens de clientes, confirma o recebimento com um protocolo e usa IA para encaminhar os chamados por setor ou sinalizá-los para revisão. Na área do atendente, a equipe pode corrigir o encaminhamento e consultar o histórico.
+O TicketIA recebe mensagens de clientes, gera um protocolo e usa IA para encaminhar cada chamado ao setor responsável ou sinalizá-lo para revisão humana.
 
-<a id="contrato-de-triagem-v1"></a>
-
-O worker consome o evento `ticket.received.v1` do RabbitMQ e valida categoria, prioridade, assunto e indicação de revisão. [Schema de classificação](contracts/classification-v1.schema.json)
-
-Se a IA falhar, a outbox agenda até três retentativas após 1, 2 e 4 segundos. Ao esgotá-las, o evento vai para `ticket.received.v1.dlq`. Na área do atendente, a equipe de revisão pode filtrar por **Falha na triagem**, abrir o chamado e encaminhá-lo manualmente ou solicitar o reprocessamento após a publicação na DLQ. A nova rodada reutiliza o evento original e preserva encaminhamentos manuais.
-
-A fila mostra os recebidos no dia em horário de São Paulo, os chamados encaminhados pela triagem automática, os que estão em revisão e a distribuição por setor. Os indicadores respeitam o acesso da conta e o filtro de setor. A distribuição também mostra os chamados sem setor quando o revisor consulta a fila geral.
-
-## Resposta pelo portal
-
-O comprovante de um novo atendimento exibe o protocolo e uma chave de consulta. O cliente guarda os dois dados e os informa em `/track` para verificar se já há resposta. A chave aparece apenas no comprovante: o backend guarda seu hash e a consulta recebe os dados no corpo da requisição, não no endereço da página.
-
-No detalhe do atendimento, um atendente autorizado pode escrever, revisar e enviar uma resposta. O envio publica o texto no portal e registra o usuário e o horário. Cada atendimento aceita uma resposta, sem edição após o envio, e é encerrado quando ela é enviada. A equipe também pode encerrar um atendimento sem resposta. Um atendimento encerrado não pode ser reaberto nem encaminhado, e a consulta informa o encerramento ao cliente. Chamados anteriores à introdução da chave continuam acessíveis à equipe, mas não recebem respostas pelo portal.
-
-## Limites de uso
-
-A mensagem do cliente tem até 4.000 caracteres. Cada IP pode abrir 10 atendimentos e fazer 30 consultas por minuto. No login do atendente, 5 tentativas sem sucesso bloqueiam o usuário naquele IP até o fim de uma janela de 15 minutos. Acima do limite, a API responde com HTTP 429 e o cabeçalho `Retry-After`. Os valores ficam em `ticketia.limits.*`, no [application.properties](application.properties).
-
-A contagem fica na memória de cada instância da API. Em produção, publique o frontend atrás de um proxy que acrescente o IP do cliente ao `X-Forwarded-For`. Sem ele, o cliente pode forjar esse cabeçalho e contornar os limites por IP.
+O cliente acompanha o atendimento em `/track`, com o protocolo e uma chave de consulta. Em `/staff`, a equipe corrige encaminhamentos, reprocessa falhas, responde e encerra chamados.
 
 ## Stack
 
-- **Backend** — Java 21, Spring Boot, PostgreSQL 16+ e Flyway.
-- **Frontend** — Node.js 24, Next.js, React, TypeScript, Tailwind CSS e shadcn/ui.
-- **Triagem** — RabbitMQ, Spring AI e Groq.
+- **Backend:** Java 21, Spring Boot, PostgreSQL e Flyway
+- **Frontend:** Next.js, React, TypeScript, Tailwind CSS e shadcn/ui
+- **Triagem:** RabbitMQ, Spring AI e Groq
 
-## Configuração
+## System Design
 
-Na raiz do projeto, copie o arquivo de exemplo e preencha `TICKETIA_AI_API_KEY` com sua chave da Groq para rodar a triagem.
+![Quadro com a arquitetura do TicketIA e as etapas da classificação](assets/system-design.png)
 
-```sh
-cp .env.example .env
-```
+1. O cliente envia a mensagem pelo portal.
+2. A API salva o chamado e o evento na mesma transação, e o cliente recebe o protocolo.
+3. A API publica o evento no RabbitMQ.
+4. O worker consome o evento da fila.
+5. A IA classifica a mensagem, e o worker valida a resposta.
+6. O chamado vai para o setor ou para revisão. Se a IA falhar, há até três novas tentativas antes da DLQ.
 
-Para acessar a área do atendente em `/staff`, configure `TICKETIA_STAFF_USERS` no `.env`. Substitua a senha deste exemplo de conta de revisão.
+## Como rodar
 
-```dotenv
-TICKETIA_STAFF_USERS=[{"username":"revisao","password":"troque-esta-senha","reviewer":true}]
-```
+Você precisa do Docker Compose v2 e de uma chave da [Groq](https://console.groq.com/keys).
 
-## Docker
+1. Copie o arquivo de configuração:
 
-Com Docker Compose v2 instalado, execute o comando na raiz do projeto.
+   ```sh
+   cp .env.example .env
+   ```
 
-```sh
-docker compose up --build -d
-```
+2. No `.env`, preencha a chave da Groq e crie uma conta de atendente:
 
-Abra [localhost:3000](http://localhost:3000). Para parar o ambiente, rode `docker compose down` na raiz.
+   ```dotenv
+   TICKETIA_AI_API_KEY=sua-chave
+   TICKETIA_STAFF_USERS=[{"username":"revisao","password":"troque-esta-senha","reviewer":true}]
+   ```
 
-## Sem Docker
+3. Suba o ambiente:
 
-Inicie PostgreSQL e RabbitMQ com os dados do `.env`. A partir da raiz, inicie a API e o worker pelo ponto de entrada `BackendApplication`. A API roda na porta 8080.
+   ```sh
+   docker compose up --build -d
+   ```
 
-```sh
-cd backend
-sh mvnw spring-boot:run -Dspring-boot.run.profiles=publisher,worker
-```
+Abra [localhost:3000](http://localhost:3000) para criar um chamado e [localhost:3000/staff](http://localhost:3000/staff) para atendê-lo.
 
-Em outro terminal, a partir da raiz, inicie o frontend e abra [localhost:3000](http://localhost:3000).
+## Avaliação e resultados
 
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-## Testes
-
-No diretório `backend/`, com PostgreSQL e Docker em execução, rode `sh mvnw test -Dticketia.test.messaging=true`. O Testcontainers inicia um RabbitMQ isolado para testar a recuperação do broker e o reprocessamento após HTTP 503 de um provedor simulado. Para rodar a suíte sem a integração de mensageria, use `sh mvnw test`. Para gerar o JAR, use `sh mvnw package`.
-
-No diretório `frontend/`, rode `npm run format:check`, `npm run lint` e `npm test`. O último comando inclui o build, que também pode ser executado com `npm run build`.
-
-Para rodar os testes no navegador, no diretório `frontend/`, instale o Chromium com `npx playwright install chromium`. Após `npm test` ou `npm run build`, rode `npm run test:browser`. O Playwright inicia o Next.js e o teste usa uma API local simulada para exercitar a interface autenticada.
-
-O frontend usa Prettier com dois espaços e ESLint. O Node.js descobre `tests/*.test.mjs` e o Playwright busca arquivos `*.spec.ts` em `tests/browser/`. Os testes Java usam JUnit, ficam em `backend/src/test/java` e seguem o padrão `*Tests.java`. Use nomes descritivos em inglês nos dois componentes.
-
-## Avaliação da classificação
-
-O conjunto contém 200 mensagens fictícias em português rotuladas pela intenção principal do cliente. Há 8 mensagens por setor no [conjunto de desenvolvimento](backend/src/test/resources/evaluation/development.tsv), reservado para ajustes de prompt ou da regra, e 32 por setor no [conjunto de avaliação](backend/src/test/resources/evaluation/holdout.tsv), usado para o resultado final.
-
-A comparação usa o classificador e o validador do backend. A regra de referência normaliza acentos e maiúsculas, conta palavras ou expressões distintas de cada setor e retorna `OTHER` quando há empate ou nenhuma correspondência.
-
-Configure a chave da Groq no `.env` da raiz. No diretório `backend/`, rode:
-
-```sh
-sh mvnw test -Dtest=ClassificationEvaluationTests -Dticketia.evaluation.split=development
-sh mvnw test -Dtest=ClassificationEvaluationTests -Dticketia.evaluation.split=holdout
-```
-
-Cada execução consulta a Groq sem acessar PostgreSQL ou RabbitMQ. O intervalo mínimo entre chamadas é de 2.100 ms e pode ser alterado com `-Dticketia.evaluation.interval-ms`. Em caso de HTTP 429, a avaliação tenta novamente até duas vezes por mensagem, respeitando o `Retry-After` quando a espera indicada é de até um minuto. Uma indicação acima de um minuto é registrada como falha. Os arquivos `target/classification-evaluation-<conjunto>.md` e `target/classification-evaluation-<conjunto>.tsv` contêm as métricas e as previsões individuais. A suíte padrão verifica a separação e a distribuição dos exemplos sem consultar a Groq. [Limites da Groq](https://console.groq.com/docs/rate-limits)
-
-A acurácia, a precisão, o recall e o F1 usam a categoria prevista. Uma resposta válida com pedido de revisão contribui para as métricas de categoria e reduz a cobertura do encaminhamento automático. Falhas do provedor e respostas inválidas entram na contagem de erros. A latência mede a decisão local por palavras-chave ou a última tentativa de chamada à IA com a validação. A espera entre chamadas, a fila e a persistência ficam fora da medição.
-
-### Resultado da avaliação
-
-Rodada de 28/11/2026 com `openai/gpt-oss-20b` na Groq e o prompt v1 do TicketIA, usando as mesmas 160 mensagens reservadas para os dois classificadores.
+A IA foi comparada a uma regra de palavras-chave em 160 mensagens fictícias em português, 32 por setor, separadas das usadas para ajustar o prompt. A rodada é de 28/11/2026, com o modelo `openai/gpt-oss-20b`.
 
 | Classificador | Acurácia | Latência média | Mediana | p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -115,8 +65,23 @@ Rodada de 28/11/2026 com `openai/gpt-oss-20b` na Groq e o prompt v1 do TicketIA,
 | `SUPPORT` | 56,14% | 100,00% | 71,91% | 85,71% | 18,75% | 30,77% |
 | `OTHER` | 100,00% | 37,50% | 54,55% | 23,53% | 100,00% | 38,10% |
 
-- A IA classificou 20 das 32 mensagens de `OTHER` como `SUPPORT`. Esse par respondeu por 20 dos 27 erros de categoria. Uma pergunta sobre as cidades com escritório presencial é um exemplo (`holdout-130`). Houve também confusões entre recuperação de acesso e suporte (2), entre devolução de valores e cancelamento (2) e entre questões financeiras e suporte (2).
-- A regra retornou `OTHER` em 136 casos. Foram 104 erros desse tipo, sobretudo em recuperação de acesso e cancelamento, com 28 casos de cada. A frase “A partir do mês que vem quero parar de usar o serviço” foi um pedido de cancelamento que ficou sem correspondência na regra (`holdout-065`).
-- Na triagem automática, a IA encaminhou 152 chamados e acertou o setor de 126 deles (82,89% dos encaminhados). Pediu revisão em 8 casos. A rodada fez 61 retentativas após HTTP 429 e completou as 160 classificações com respostas válidas.
+- A IA encaminhou 152 chamados sem revisão e acertou o setor de 126 deles (82,89%).
+- O principal erro foi classificar mensagens de `OTHER` como `SUPPORT`: 20 dos 27 erros.
+- A latência não inclui o tempo de fila nem as esperas por limite de uso da Groq.
 
-As métricas descrevem uma rodada sobre exemplos fictícios com distribuição balanceada. A frequência de cada setor e os tempos de fila em operação ficam fora dessa medição.
+## Trade-offs
+
+| Escolha | Por que usei | Custo |
+| --- | --- | --- |
+| **IA para classificar** | Entende frases que não contêm as palavras esperadas e acerta bem mais que a regra de palavras-chave. | Depende de um serviço externo, com mais latência e limites de uso. |
+| **Groq com Spring AI** | Baixo custo e respostas rápidas para classificar cada chamado. | Uma indisponibilidade da Groq interrompe a triagem automática. |
+| **RabbitMQ e worker** | O cliente recebe o protocolo sem esperar pela IA, e as falhas ficam em uma DLQ para reprocessamento. | Há mais serviços para operar, e o setor só aparece depois. |
+| **Outbox no PostgreSQL** | O chamado e o evento são salvos na mesma transação, então o evento não se perde se o RabbitMQ estiver fora do ar. | Exige consultar a tabela periodicamente e descartar entregas duplicadas. |
+| **Três retentativas** | Resolvem falhas rápidas, após 1, 2 e 4 segundos, sem insistir em um serviço fora do ar. | Falhas mais longas exigem reprocessamento manual. |
+| **Revisão humana** | Recebe os casos em que a IA pede revisão ou devolve uma resposta inválida. | Parte dos chamados ainda depende da equipe. |
+| **Next.js entre o navegador e a API** | O navegador não acessa o backend diretamente, e a sessão do atendente fica em um cookie HTTP-only. | Cada requisição passa por uma camada a mais. |
+| **Chave de consulta** | O cliente acompanha o chamado sem criar conta, e o banco guarda só o hash da chave. | Uma chave perdida não pode ser recuperada. |
+| **Uma resposta por chamado** | Mantém o fluxo simples: responder encerra o atendimento. | Não há conversa, edição nem reabertura. |
+| **Limites de uso em memória** | Contêm abusos sem exigir outro serviço, como o Redis. | A contagem é separada por instância e zera ao reiniciar. |
+
+Em produção, o frontend deve ficar atrás de um proxy que acrescente o IP do cliente ao `X-Forwarded-For`. Sem ele, os limites por IP podem ser contornados.
