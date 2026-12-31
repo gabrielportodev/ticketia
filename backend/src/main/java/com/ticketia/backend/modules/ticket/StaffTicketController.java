@@ -93,7 +93,16 @@ public class StaffTicketController {
     }
 
     /**
-     * Envia a resposta do atendente ao cliente.
+     * Encerra o chamado sem enviar resposta ao cliente.
+     */
+    @PostMapping("/{protocol}/close")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void close(Authentication authentication, @PathVariable UUID protocol) {
+        tickets.close(StaffAccess.from(authentication), protocol);
+    }
+
+    /**
+     * Envia a resposta do atendente ao cliente e encerra o chamado.
      */
     @PostMapping("/{protocol}/reply")
     @ResponseStatus(HttpStatus.CREATED)

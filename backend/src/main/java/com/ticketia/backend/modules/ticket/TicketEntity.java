@@ -53,4 +53,19 @@ public class TicketEntity {
     @Setter(AccessLevel.PACKAGE)
     @Column(name = "access_key_hash", length = 64)
     private String accessKeyHash;
+
+    @Column(name = "closed_by")
+    private String closedBy;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    /**
+     * Encerra o chamado e registra o atendente responsável e o horário.
+     */
+    void close(String username, Instant now) {
+        status = TicketStatus.CLOSED;
+        closedBy = username;
+        closedAt = now;
+    }
 }

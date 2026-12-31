@@ -104,7 +104,8 @@ class StaffTicketIntegrationTests {
         String message = "{\"message\":\"  Corrigimos sua cobrança.  \"}";
         var lookup = post("/tickets/lookup").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("protocol", protocol, "access_key", accessKey)));
-        mvc.perform(lookup).andExpect(status().isOk()).andExpect(jsonPath("$.data.reply").doesNotExist());
+        mvc.perform(lookup).andExpect(status().isOk()).andExpect(jsonPath("$.data.reply").doesNotExist())
+                .andExpect(jsonPath("$.data.closed").value(false));
 
         mvc.perform(post(path, protocol).session(financeCsrf.session())
                 .header(financeCsrf.header(), financeCsrf.token())
@@ -129,6 +130,8 @@ class StaffTicketIntegrationTests {
         mvc.perform(get("/staff/tickets/{protocol}", protocol).session(reviewer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.can_reply").value(false))
+                .andExpect(jsonPath("$.data.ticket.status").value("ENCERRADO"))
+                .andExpect(jsonPath("$.data.closure.closed_by").value("reviewer"))
                 .andExpect(jsonPath("$.data.reply.sent_by").value("reviewer"))
                 .andExpect(jsonPath("$.data.reply.sent_at").isString())
                 .andExpect(jsonPath("$.data.access_key").doesNotExist());
@@ -141,6 +144,7 @@ class StaffTicketIntegrationTests {
                 .andExpect(status().isBadRequest());
         mvc.perform(lookup)
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.closed").value(true))
                 .andExpect(jsonPath("$.data.reply.message").value("Corrigimos sua cobrança."))
                 .andExpect(jsonPath("$.data.reply.sent_at").isString())
                 .andExpect(jsonPath("$.data.reply.sent_by").doesNotExist())
@@ -279,6 +283,38 @@ class StaffTicketIntegrationTests {
         assertThat(ticket.getStatus()).isEqualTo(TicketStatus.ROUTED);
         assertThat(ticket.getDepartment()).isEqualTo("ACCOUNT_ACCESS");
         assertThat(classificationRecords.findById(protocol)).isEmpty();
+    }
+
+    /**
+     * Garante que o encerramento respeita o setor, é definitivo e descarta a classificação atrasada.
+     */
+    @Test
+    void closesTicketWithoutReplyAndRejectsLaterChanges() throws Exception {
+        UUID protocol = createTicket("Mensagem enviada por engano.");
+        var reviewer = login("reviewer", "reviewer-test");
+
+        sendClose(login("finance", "finance-test"), protocol).andExpect(status().isNotFound());
+        mvc.perform(post("/staff/tickets/{protocol}/close", protocol).session(reviewer))
+                .andExpect(status().isForbidden());
+        sendClose(reviewer, protocol).andExpect(status().isNoContent());
+        entityManager.flush();
+        entityManager.clear();
+
+        sendClose(reviewer, protocol).andExpect(status().isConflict());
+        sendRoute(reviewer, protocol, "SUPPORT").andExpect(status().isConflict());
+        classifications.apply(protocol, SUPPORT_RESULT, "test-model", "v1");
+        assertThat(classificationRecords.findById(protocol)).isEmpty();
+
+        mvc.perform(get("/staff/tickets").param("status", "CLOSED").session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].protocol", hasItem(protocol.toString())));
+        mvc.perform(get("/staff/tickets/{protocol}", protocol).session(reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ticket.status").value("ENCERRADO"))
+                .andExpect(jsonPath("$.data.can_reply").value(false))
+                .andExpect(jsonPath("$.data.reply").doesNotExist())
+                .andExpect(jsonPath("$.data.closure.closed_by").value("reviewer"))
+                .andExpect(jsonPath("$.data.closure.closed_at").isString());
     }
 
     /**
@@ -468,6 +504,15 @@ class StaffTicketIntegrationTests {
                 .header(csrf.header(), csrf.token())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("department", department))));
+    }
+
+    /**
+     * Encerra o chamado com um token CSRF válido.
+     */
+    private ResultActions sendClose(MockHttpSession session, UUID protocol) throws Exception {
+        var csrf = csrf(session);
+        return mvc.perform(post("/staff/tickets/{protocol}/close", protocol).session(session)
+                .header(csrf.header(), csrf.token()));
     }
 
     /**

@@ -7,6 +7,7 @@ import {
   Clock3,
   Inbox,
   ListFilter,
+  Route,
   ScanSearch
 } from 'lucide-react'
 import Link from 'next/link'
@@ -22,7 +23,8 @@ const views = [
   { value: 'PENDING_TRIAGE', label: statuses.PENDING_TRIAGE, icon: Clock3 },
   { value: 'TRIAGE_FAILED', label: statuses.TRIAGE_FAILED, icon: CircleAlert, reviewerOnly: true },
   { value: 'NEEDS_REVIEW', label: statuses.NEEDS_REVIEW, icon: ScanSearch },
-  { value: 'ROUTED', label: statuses.ROUTED, icon: CircleCheck }
+  { value: 'ROUTED', label: statuses.ROUTED, icon: Route },
+  { value: 'CLOSED', label: statuses.CLOSED, icon: CircleCheck }
 ]
 
 export function QueueFilters({ reviewer, filters }: { reviewer: boolean; filters: QueueSelection }) {

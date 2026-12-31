@@ -27,9 +27,9 @@ public final class TicketLookup {
     }
 
     /**
-     * Resultado da consulta; a resposta é nula enquanto o chamado não for respondido.
+     * Resultado da consulta; a resposta é nula se o chamado não foi respondido, mesmo que esteja encerrado.
      */
-    public record Result(Reply reply) {
+    public record Result(boolean closed, Reply reply) {
     }
 
     /**

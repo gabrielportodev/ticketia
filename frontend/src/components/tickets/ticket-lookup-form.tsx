@@ -39,6 +39,10 @@ export function TicketLookupForm() {
         setError('Confira o protocolo e a chave de consulta.')
         return
       }
+      if (response.status === 429) {
+        setError('Muitas consultas em pouco tempo. Aguarde um minuto e tente novamente.')
+        return
+      }
 
       const payload: ApiResponse<TicketLookup> = await response.json()
       if (!response.ok || !payload.success || !payload.data) throw new Error('Unconfirmed lookup')
@@ -79,7 +83,11 @@ export function TicketLookupForm() {
             {result.reply ? (
               <p className='leading-relaxed wrap-anywhere whitespace-pre-wrap'>{result.reply.message}</p>
             ) : (
-              <p className='text-sm text-muted-foreground'>Seu atendimento ainda não recebeu uma resposta.</p>
+              <p className='text-sm text-muted-foreground'>
+                {result.closed
+                  ? 'Seu atendimento foi encerrado sem uma resposta pelo portal.'
+                  : 'Seu atendimento ainda não recebeu uma resposta.'}
+              </p>
             )}
           </section>
         )}

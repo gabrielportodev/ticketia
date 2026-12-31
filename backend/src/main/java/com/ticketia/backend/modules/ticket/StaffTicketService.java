@@ -19,6 +19,7 @@ import com.ticketia.backend.modules.department.Department;
 import com.ticketia.backend.modules.messaging.TicketOutboxEvent;
 import com.ticketia.backend.modules.messaging.TicketOutboxRepository;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Classification;
+import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Closure;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.DepartmentTotal;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Detail;
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Overview;
@@ -110,17 +111,20 @@ class StaffTicketService {
         return new Detail(summary(ticket, classification, triageFailed), ticket.getOriginalMessage(),
                 classification == null ? null : new Classification(classification.getCategory(),
                         classification.getPriority(), classification.getSubject(), classification.getReviewReason()),
-                changes, canReprocess, ticket.getAccessKeyHash() != null && reply == null, reply);
+                changes, canReprocess,
+                ticket.getAccessKeyHash() != null && ticket.getStatus() != TicketStatus.CLOSED, reply,
+                ticket.getClosedAt() == null ? null : new Closure(ticket.getClosedBy(), ticket.getClosedAt()));
     }
 
     /**
      * Encaminha o chamado a um setor e registra a mudança no histórico.
-     * Não faz nada se o chamado já estiver encaminhado para esse mesmo setor.
+     * Não faz nada se o chamado já estiver nesse setor e resulta em 409 se ele estiver encerrado.
      */
     @Transactional
     public void route(StaffAccess access, UUID protocol, Department department) {
         var ticket = tickets.findByProtocol(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
                 .orElseThrow(this::notFound);
+        requireOpen(ticket);
         String destination = department.name();
         if (destination.equals(ticket.getDepartment()) && ticket.getStatus() == TicketStatus.ROUTED) {
             return;
@@ -132,7 +136,7 @@ class StaffTicketService {
     }
 
     /**
-     * Grava a única resposta permitida por chamado, recusando com 409 uma segunda resposta.
+     * Grava a única resposta permitida por chamado e o encerra, recusando com 409 se ele já estiver encerrado.
      * O bloqueio do chamado impede que a resposta concorra com um encaminhamento ou outra resposta.
      */
     @Transactional
@@ -145,8 +149,23 @@ class StaffTicketService {
         if (replies.existsById(protocol)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este atendimento já tem uma resposta enviada.");
         }
+        requireOpen(ticket);
 
-        replies.save(new TicketReply(protocol, message.strip(), access.username(), Instant.now()));
+        var now = Instant.now();
+        replies.save(new TicketReply(protocol, message.strip(), access.username(), now));
+        ticket.close(access.username(), now);
+    }
+
+    /**
+     * Encerra um chamado sem resposta, em qualquer situação, recusando com 409 se ele já estiver encerrado.
+     * Uma triagem ainda em andamento é descartada, pois só se aplica a chamados pendentes.
+     */
+    @Transactional
+    public void close(StaffAccess access, UUID protocol) {
+        var ticket = tickets.findByProtocol(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
+                .orElseThrow(this::notFound);
+        requireOpen(ticket);
+        ticket.close(access.username(), Instant.now());
     }
 
     /**
@@ -176,6 +195,15 @@ class StaffTicketService {
         return new Summary(ticket.getProtocol(), ticket.getStatus(), ticket.getDepartment(), ticket.getCreatedAt(),
                 classification == null ? null : classification.getSubject(),
                 classification == null ? null : classification.getPriority(), triageFailed);
+    }
+
+    /**
+     * Resulta em 409 se o chamado já estiver encerrado.
+     */
+    private void requireOpen(TicketEntity ticket) {
+        if (ticket.getStatus() == TicketStatus.CLOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este atendimento já foi encerrado.");
+        }
     }
 
     /**

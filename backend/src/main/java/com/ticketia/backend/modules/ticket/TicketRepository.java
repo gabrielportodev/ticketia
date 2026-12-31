@@ -73,9 +73,9 @@ public interface TicketRepository extends JpaRepository<TicketEntity, UUID> {
             @Param("dayStart") Instant dayStart, @Param("dayEnd") Instant dayEnd);
 
     /**
-     * Verifica se o protocolo existe e corresponde ao hash da chave de consulta.
+     * Busca, sem bloquear o registro, o chamado do protocolo que corresponde ao hash da chave de consulta.
      */
-    boolean existsByProtocolAndAccessKeyHash(UUID protocol, String accessKeyHash);
+    Optional<TicketEntity> findByProtocolAndAccessKeyHash(UUID protocol, String accessKeyHash);
 
     /**
      * Busca um chamado bloqueando o registro até o fim da transação; para somente leitura, use findById.

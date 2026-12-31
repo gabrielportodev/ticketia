@@ -30,7 +30,7 @@ public class TicketErrorHandler {
         if (error.getBindingResult().getTarget() instanceof TicketLookup.Request) {
             return ApiResponse.error("Informe um protocolo e uma chave de consulta válidos.");
         }
-        return ApiResponse.error("A mensagem é obrigatória.");
+        return ApiResponse.error("Informe uma mensagem de até 4.000 caracteres.");
     }
 
     /**

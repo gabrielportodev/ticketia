@@ -7,3 +7,9 @@ export function fetchBackend(path: string, options: RequestInit = {}) {
     signal: AbortSignal.timeout(10_000)
   })
 }
+
+/** Forwards the client address, which the backend uses to limit requests. */
+export function clientAddressHeaders(headers: Pick<Headers, 'get'>): Record<string, string> {
+  const address = headers.get('x-forwarded-for')
+  return address ? { 'X-Forwarded-For': address } : {}
+}

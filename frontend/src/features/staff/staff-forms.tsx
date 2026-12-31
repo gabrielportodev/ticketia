@@ -1,13 +1,13 @@
 'use client'
 
-import { ArrowRight, Eye, EyeOff, LoaderCircle, LogOut, RotateCw, Route } from 'lucide-react'
+import { ArrowRight, CircleCheck, Eye, EyeOff, LoaderCircle, LogOut, RotateCw, Route } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import type { QueueSelection } from './queue-navigation'
-import { reprocessTicket, routeTicket, signIn, signOut } from './staff-actions'
+import { closeTicket, reprocessTicket, routeTicket, signIn, signOut } from './staff-actions'
 import { departments, type TicketSummary } from './ticket-data'
 
 export function StaffLoginForm() {
@@ -122,6 +122,43 @@ export function TicketReprocessForm({ protocol, filters }: { protocol: string; f
         {pending ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : <RotateCw aria-hidden />}
         {pending ? 'Solicitando…' : 'Reprocessar triagem'}
       </Button>
+    </form>
+  )
+}
+
+/** Asks for confirmation because a closed ticket cannot be reopened. */
+export function TicketCloseForm({ protocol, filters }: { protocol: string; filters: QueueSelection }) {
+  const [confirming, setConfirming] = useState(false)
+  const [error, action, pending] = useActionState(closeTicket.bind(null, protocol, filters), null)
+
+  if (!confirming) {
+    return (
+      <Button type='button' variant='outline' className='h-11 px-3' onClick={() => setConfirming(true)}>
+        <CircleCheck aria-hidden /> Encerrar sem resposta
+      </Button>
+    )
+  }
+
+  return (
+    <form action={action} className='grid gap-3' aria-busy={pending}>
+      <p role='status' className='text-sm text-muted-foreground'>
+        O cliente não receberá uma resposta pelo portal, e o atendimento não poderá ser reaberto.
+      </p>
+      <FormError message={error} className='wrap-anywhere' />
+      <div className='flex flex-wrap gap-2'>
+        <Button type='submit' autoFocus className='h-11 px-3' disabled={pending}>
+          {pending ? 'Encerrando…' : 'Confirmar encerramento'}
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          className='h-11 px-3'
+          onClick={() => setConfirming(false)}
+          disabled={pending}
+        >
+          Cancelar
+        </Button>
+      </div>
     </form>
   )
 }

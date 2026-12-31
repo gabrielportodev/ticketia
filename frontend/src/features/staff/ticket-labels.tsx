@@ -4,7 +4,8 @@ import { priorityLabel, statusLabel, statuses, type TicketSummary } from './tick
 const statusStyles = {
   PENDENTE_TRIAGEM: 'bg-slate-100 text-slate-700',
   EM_REVISAO: 'bg-amber-100 text-amber-900',
-  ENCAMINHADO: 'bg-secondary text-secondary-foreground'
+  ENCAMINHADO: 'bg-secondary text-secondary-foreground',
+  ENCERRADO: 'bg-muted text-muted-foreground'
 }
 
 const priorityStyles = {

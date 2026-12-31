@@ -1,6 +1,6 @@
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
-import { fetchBackend } from '@/lib/api/backend'
+import { clientAddressHeaders, fetchBackend } from '@/lib/api/backend'
 import type { ApiResponse } from '@/types/api'
 import type { QueueMeta, Session } from './ticket-data'
 
@@ -27,13 +27,13 @@ export async function readStaff<T>(path: string): Promise<StaffResult<T>> {
 
 export const readStaffSession = cache(() => readStaff<Session>('/session'))
 
-export async function mutateStaff(path: string, options: RequestInit) {
+export async function mutateStaff(path: string, options: RequestInit & { headers?: Record<string, string> }) {
   const session = await requestSession()
   const csrfResponse = await staffRequest('/csrf', session)
   if (!csrfResponse.ok) return csrfResponse
 
   const { data } = (await csrfResponse.json()) as StaffResponse<{ header: string; token: string }>
-  const requestHeaders = new Headers(options.headers)
+  const requestHeaders = new Headers({ ...clientAddressHeaders(await headers()), ...options.headers })
   requestHeaders.set(data.header, data.token)
 
   return staffRequest(path, responseSession(csrfResponse) ?? session, {

@@ -1,7 +1,7 @@
 import { ArrowRight, Clock3, MessageSquareText, Route, Sparkles } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import type { QueueSelection } from './queue-navigation'
-import { TicketReprocessForm, TicketRoutingForm } from './staff-forms'
+import { TicketCloseForm, TicketReprocessForm, TicketRoutingForm } from './staff-forms'
 import { departmentLabel, formatDate, type TicketDetail } from './ticket-data'
 import { PriorityLabel, StatusLabel } from './ticket-labels'
 import { TicketReplyForm } from './ticket-reply-form'
@@ -19,6 +19,7 @@ export function StaffTicketDetail({
   history,
   reply,
   can_reply: canReply,
+  closure,
   filters
 }: TicketDetail & { filters: QueueSelection }) {
   return (
@@ -65,17 +66,19 @@ export function StaffTicketDetail({
               filters={filters}
               canReprocess={canReprocess}
             />
-            <section aria-labelledby='routing-title' className='space-y-4 p-5 tablet:p-7'>
-              <div>
-                <h2 id='routing-title' className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
-                  <Route aria-hidden className='size-5 shrink-0 text-muted-foreground' /> Encaminhamento manual
-                </h2>
-                <p className='mt-1 text-sm leading-relaxed text-muted-foreground'>
-                  A mudança de setor fica registrada no histórico.
-                </p>
-              </div>
-              <TicketRoutingForm ticket={ticket} filters={filters} />
-            </section>
+            {!closure && (
+              <section aria-labelledby='routing-title' className='space-y-4 p-5 tablet:p-7'>
+                <div>
+                  <h2 id='routing-title' className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
+                    <Route aria-hidden className='size-5 shrink-0 text-muted-foreground' /> Encaminhamento manual
+                  </h2>
+                  <p className='mt-1 text-sm leading-relaxed text-muted-foreground'>
+                    A mudança de setor fica registrada no histórico.
+                  </p>
+                </div>
+                <TicketRoutingForm ticket={ticket} filters={filters} />
+              </section>
+            )}
           </div>
         </div>
       </Card>
@@ -91,6 +94,11 @@ export function StaffTicketDetail({
               </p>
               <p className='leading-relaxed wrap-anywhere whitespace-pre-wrap'>{reply.message}</p>
             </>
+          ) : closure ? (
+            <p className='text-sm text-muted-foreground'>
+              Encerrado sem resposta por {closure.closed_by} em{' '}
+              <time dateTime={closure.closed_at}>{formatDate(closure.closed_at)}</time>
+            </p>
           ) : canReply ? (
             <TicketReplyForm protocol={ticket.protocol} filters={filters} />
           ) : (
@@ -98,6 +106,7 @@ export function StaffTicketDetail({
               Este atendimento foi criado sem chave de consulta e não pode receber resposta pelo portal.
             </p>
           )}
+          {!closure && <TicketCloseForm protocol={ticket.protocol} filters={filters} />}
         </section>
       </Card>
       <RoutingHistory history={history} />

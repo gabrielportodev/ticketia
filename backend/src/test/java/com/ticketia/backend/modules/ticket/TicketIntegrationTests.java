@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Testa a abertura de chamados e a aplicação da classificação da IA.
  */
-@SpringBootTest
+@SpringBootTest(properties = "ticketia.limits.tickets-per-minute=1000")
 @AutoConfigureMockMvc
 @Transactional
 class TicketIntegrationTests {
@@ -103,6 +103,20 @@ class TicketIntegrationTests {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").isString())
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    /**
+     * Garante que a mensagem aceita até 4.000 caracteres e que uma maior resulta em erro 400.
+     */
+    @Test
+    void limitsMessageLength() throws Exception {
+        mvc.perform(post("/tickets").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("message", "a".repeat(4000)))))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/tickets").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("message", "a".repeat(4001)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Informe uma mensagem de até 4.000 caracteres."));
     }
 
     /**

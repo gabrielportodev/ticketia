@@ -40,19 +40,19 @@ public class TicketService {
     }
 
     /**
-     * Retorna a resposta do chamado, se houver, após conferir o protocolo e a chave.
+     * Retorna a resposta do chamado, se houver, e se ele foi encerrado, após conferir o protocolo e a chave.
      * O mesmo erro 404 cobre protocolo e chave incorretos, sem revelar qual deles falhou.
      */
     @Transactional(readOnly = true)
     public TicketLookup.Result lookup(TicketLookup.Request request) {
         var accessKeyHash = TicketAccessKey.hash(request.accessKey());
-        if (!ticketRepository.existsByProtocolAndAccessKeyHash(request.protocol(), accessKeyHash)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Confira o protocolo e a chave de consulta.");
-        }
+        var ticket = ticketRepository.findByProtocolAndAccessKeyHash(request.protocol(), accessKeyHash)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Confira o protocolo e a chave de consulta."));
 
         var reply = replies.findById(request.protocol())
                 .map(sent -> new TicketLookup.Reply(sent.getMessage(), sent.getSentAt()))
                 .orElse(null);
-        return new TicketLookup.Result(reply);
+        return new TicketLookup.Result(ticket.getStatus() == TicketStatus.CLOSED, reply);
     }
 }

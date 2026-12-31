@@ -35,7 +35,10 @@ export default async function TicketDetailPage({
       </Button>
       {detail.ok && query.reprocessed === '1' && <StaffSuccessNotice>Reprocessamento solicitado.</StaffSuccessNotice>}
       {detail.ok && detail.value.data.reply && query.replied === '1' && (
-        <StaffSuccessNotice>Resposta enviada ao portal do cliente.</StaffSuccessNotice>
+        <StaffSuccessNotice>Resposta enviada ao portal do cliente. Atendimento encerrado.</StaffSuccessNotice>
+      )}
+      {detail.ok && detail.value.data.closure && query.closed === '1' && (
+        <StaffSuccessNotice>Atendimento encerrado.</StaffSuccessNotice>
       )}
       {detail.ok ? (
         <StaffTicketDetail {...detail.value.data} filters={filters} />

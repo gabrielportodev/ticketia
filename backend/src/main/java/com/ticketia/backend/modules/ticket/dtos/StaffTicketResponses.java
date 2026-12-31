@@ -46,7 +46,15 @@ public final class StaffTicketResponses {
      */
     public record Detail(Summary ticket, @JsonProperty("original_message") String originalMessage,
             Classification classification, List<RoutingChange> history,
-            @JsonProperty("can_reprocess") boolean canReprocess, @JsonProperty("can_reply") boolean canReply, Reply reply) {
+            @JsonProperty("can_reprocess") boolean canReprocess, @JsonProperty("can_reply") boolean canReply, Reply reply,
+            Closure closure) {
+    }
+
+    /**
+     * Encerramento do chamado, com o autor e o horário.
+     */
+    public record Closure(@JsonProperty("closed_by") String closedBy,
+            @JsonProperty("closed_at") Instant closedAt) {
     }
 
     /**

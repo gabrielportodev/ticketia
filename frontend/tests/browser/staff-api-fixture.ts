@@ -48,6 +48,7 @@ export async function startStaffApi() {
     if (pathname === '/staff/login' && method === 'POST') {
       if (!csrf || request.headers.cookie !== 'JSESSIONID=login-session') return send(403)
       const credentials = new URLSearchParams(await readBody(request))
+      if (credentials.get('username') === 'blocked') return send(429)
       if (credentials.get('username') !== 'reviewer' || credentials.get('password') !== 'reviewer-test')
         return send(401)
       response.setHeader('Set-Cookie', 'JSESSIONID=reviewer-session; Path=/; HttpOnly')
@@ -71,7 +72,11 @@ export async function startStaffApi() {
     }
     if (pathname === '/staff/tickets') {
       const failed = searchParams.get('triage_failed')
-      const summaries = scoped.filter(entry => failed === null || String(entry.triage_failed) === failed)
+      const closed = searchParams.get('status') === 'CLOSED'
+      const summaries = scoped.filter(
+        entry =>
+          (failed === null || String(entry.triage_failed) === failed) && (!closed || entry.status === 'ENCERRADO')
+      )
       return send(200, summaries, { current_page: 1, last_page: 1, total: summaries.length })
     }
 
@@ -96,6 +101,17 @@ export async function startStaffApi() {
       Object.assign(detail.ticket, { department, status: 'ENCAMINHADO', triage_failed: false })
       detail.can_reprocess = false
       return send(204)
+    }
+    if ((action === 'reply' || action === 'close') && method === 'POST' && !detail.closure) {
+      const closedAt = detail.ticket.created_at
+      if (action === 'reply') {
+        const { message } = JSON.parse(await readBody(request)) as { message: string }
+        detail.reply = { message, sent_by: 'reviewer', sent_at: closedAt }
+      }
+      detail.closure = { closed_by: 'reviewer', closed_at: closedAt }
+      Object.assign(detail.ticket, { status: 'ENCERRADO', triage_failed: false })
+      Object.assign(detail, { can_reply: false, can_reprocess: false })
+      return send(action === 'reply' ? 201 : 204)
     }
     return send(409)
   })
@@ -125,6 +141,7 @@ function ticket(protocol: string, originalMessage: string, overrides: Partial<Ti
     can_reprocess: summary.triage_failed,
     can_reply: true,
     reply: null,
+    closure: null,
     classification: null,
     history: []
   }

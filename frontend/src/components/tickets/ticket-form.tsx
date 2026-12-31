@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { FormError } from '@/components/ui/form-error'
 import { Textarea } from '@/components/ui/textarea'
 import { useTicketSubmission } from '@/hooks/use-ticket-submission'
+import { maxMessageLength } from '@/schemas/ticket'
 import { TicketReceipt } from './ticket-receipt'
 
 export function TicketForm() {
@@ -51,6 +52,7 @@ export function TicketForm() {
             id='message'
             name='message'
             required
+            maxLength={maxMessageLength}
             value={message}
             disabled={pending}
             placeholder='Ex.: Fui cobrado duas vezes pela minha assinatura.'

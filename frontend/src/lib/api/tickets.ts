@@ -31,11 +31,11 @@ export function getTicketError(error: unknown): string {
     return ticketErrorMessages.default
   }
 
-  if (error.response?.status !== 400) {
+  if (![400, 413, 429].includes(error.response?.status ?? 0)) {
     return ticketErrorMessages.default
   }
 
-  const responseMessage = error.response.data?.message
+  const responseMessage = error.response?.data?.message
   return typeof responseMessage === 'string' && responseMessage.trim()
     ? responseMessage
     : ticketErrorMessages.invalidRequest

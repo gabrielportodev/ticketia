@@ -6,5 +6,6 @@ export type CreateTicketResponse = {
 }
 
 export type TicketLookup = {
+  closed: boolean
   reply: { message: string; sent_at: string } | null
 }

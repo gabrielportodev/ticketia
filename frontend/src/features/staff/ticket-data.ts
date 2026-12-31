@@ -10,13 +10,15 @@ export const statuses = {
   PENDING_TRIAGE: 'Pendente de triagem',
   TRIAGE_FAILED: 'Falha na triagem',
   NEEDS_REVIEW: 'Em revisão',
-  ROUTED: 'Encaminhado'
+  ROUTED: 'Encaminhado',
+  CLOSED: 'Encerrado'
 } as const
 
 const statusLabels = {
   PENDENTE_TRIAGEM: statuses.PENDING_TRIAGE,
   EM_REVISAO: statuses.NEEDS_REVIEW,
-  ENCAMINHADO: statuses.ROUTED
+  ENCAMINHADO: statuses.ROUTED,
+  ENCERRADO: statuses.CLOSED
 } as const
 
 const priorities = { LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta' } as const
@@ -39,6 +41,7 @@ export type TicketDetail = {
   can_reprocess: boolean
   can_reply: boolean
   reply: { message: string; sent_by: string; sent_at: string } | null
+  closure: { closed_by: string; closed_at: string } | null
   original_message: string
   classification: {
     category: Department | null

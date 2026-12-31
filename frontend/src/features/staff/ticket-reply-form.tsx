@@ -33,7 +33,8 @@ export function TicketReplyForm({ protocol, filters }: { protocol: string; filte
         </h3>
         <p className='rounded-lg bg-muted p-4 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>{message}</p>
         <p className='text-sm text-muted-foreground'>
-          Após o envio, o cliente poderá ler a resposta no portal. O texto enviado não poderá ser editado.
+          Após o envio, o cliente poderá ler a resposta no portal e o atendimento será encerrado. O texto enviado não
+          poderá ser editado.
         </p>
         <input type='hidden' name='message' value={message} />
         <FormError id='reply-error' message={error} />

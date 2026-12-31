@@ -16,7 +16,13 @@ A fila mostra os recebidos no dia em horário de São Paulo, os chamados encamin
 
 O comprovante de um novo atendimento exibe o protocolo e uma chave de consulta. O cliente guarda os dois dados e os informa em `/track` para verificar se já há resposta. A chave aparece apenas no comprovante: o backend guarda seu hash e a consulta recebe os dados no corpo da requisição, não no endereço da página.
 
-No detalhe do atendimento, um atendente autorizado pode escrever, revisar e enviar uma resposta. O envio publica o texto no portal e registra o usuário e o horário. Cada atendimento aceita uma resposta, sem edição após o envio. Chamados anteriores à introdução da chave continuam acessíveis à equipe, mas não recebem respostas pelo portal.
+No detalhe do atendimento, um atendente autorizado pode escrever, revisar e enviar uma resposta. O envio publica o texto no portal e registra o usuário e o horário. Cada atendimento aceita uma resposta, sem edição após o envio, e é encerrado quando ela é enviada. A equipe também pode encerrar um atendimento sem resposta. Um atendimento encerrado não pode ser reaberto nem encaminhado, e a consulta informa o encerramento ao cliente. Chamados anteriores à introdução da chave continuam acessíveis à equipe, mas não recebem respostas pelo portal.
+
+## Limites de uso
+
+A mensagem do cliente tem até 4.000 caracteres. Cada IP pode abrir 10 atendimentos e fazer 30 consultas por minuto. No login do atendente, 5 tentativas sem sucesso bloqueiam o usuário naquele IP até o fim de uma janela de 15 minutos. Acima do limite, a API responde com HTTP 429 e o cabeçalho `Retry-After`. Os valores ficam em `ticketia.limits.*`, no [application.properties](application.properties).
+
+A contagem fica na memória de cada instância da API. Em produção, publique o frontend atrás de um proxy que acrescente o IP do cliente ao `X-Forwarded-For`. Sem ele, o cliente pode forjar esse cabeçalho e contornar os limites por IP.
 
 ## Stack
 
