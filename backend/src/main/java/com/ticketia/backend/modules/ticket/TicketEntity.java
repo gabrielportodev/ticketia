@@ -20,6 +20,9 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Chamado aberto por um cliente, com a mensagem original, a situação e o setor responsável.
+ */
 @Entity
 @Table(name = "tickets")
 @Getter

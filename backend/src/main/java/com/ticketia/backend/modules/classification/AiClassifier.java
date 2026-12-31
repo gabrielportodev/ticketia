@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Classifica mensagens de clientes usando o modelo de IA configurado.
+ */
 @Service
 @Profile({"ai", "worker"})
 @RequiredArgsConstructor
@@ -22,6 +25,10 @@ public class AiClassifier {
 
     private final ChatModel model;
 
+    /**
+     * Envia a mensagem do cliente ao modelo e retorna o JSON da classificação ainda sem validação.
+     * A mensagem segue separada das instruções, que mandam tratá-la apenas como dados.
+     */
     public String classify(String originalMessage) {
         var prompt = new Prompt(new SystemMessage(INSTRUCTIONS), new UserMessage(originalMessage));
         return model.call(prompt).getResult().getOutput().getText();

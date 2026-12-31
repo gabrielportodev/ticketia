@@ -16,13 +16,23 @@ import org.springframework.data.repository.query.Param;
 
 import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Summary;
 
+/**
+ * Acessa os chamados e as consultas usadas na fila e no painel dos atendentes.
+ */
 public interface TicketRepository extends JpaRepository<TicketEntity, UUID> {
 
+    /**
+     * Filtro JPQL comum que limita os chamados ao setor do atendente, exceto para revisores.
+     */
     String STAFF_SCOPE = """
             WHERE (:reviewer = true OR ticket.department = :ownDepartment)
                 AND (:department IS NULL OR ticket.department = :department)
             """;
 
+    /**
+     * Busca os resumos da fila, do chamado mais recente ao mais antigo, com filtros opcionais.
+     * Considera como falha de triagem o chamado ainda pendente cujo evento esgotou as tentativas.
+     */
     @Query("""
             SELECT new com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses$Summary(
                 ticket.protocol, ticket.status, ticket.department, ticket.createdAt,
@@ -43,6 +53,9 @@ public interface TicketRepository extends JpaRepository<TicketEntity, UUID> {
             @Param("ownDepartment") String ownDepartment, @Param("department") String department,
             @Param("status") TicketStatus status, @Param("triageFailed") Boolean triageFailed, Pageable pageable);
 
+    /**
+     * Conta os chamados por setor: total, recebidos no dia, classificados pela IA e pendentes de revisão.
+     */
     @Query("""
             SELECT new com.ticketia.backend.modules.ticket.TicketRepository$DepartmentCounts(
                 ticket.department, COUNT(ticket),
@@ -59,11 +72,20 @@ public interface TicketRepository extends JpaRepository<TicketEntity, UUID> {
             @Param("ownDepartment") String ownDepartment, @Param("department") String department,
             @Param("dayStart") Instant dayStart, @Param("dayEnd") Instant dayEnd);
 
+    /**
+     * Verifica se o protocolo existe e corresponde ao hash da chave de consulta.
+     */
     boolean existsByProtocolAndAccessKeyHash(UUID protocol, String accessKeyHash);
 
+    /**
+     * Busca um chamado bloqueando o registro até o fim da transação; para somente leitura, use findById.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TicketEntity> findByProtocol(UUID protocol);
 
+    /**
+     * Totais de um setor retornados pela consulta de indicadores.
+     */
     record DepartmentCounts(String department, long total, long receivedToday, long automaticallyClassified,
             long pendingReview) {
     }

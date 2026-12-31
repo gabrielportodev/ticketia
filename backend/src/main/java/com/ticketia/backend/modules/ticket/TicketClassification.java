@@ -18,6 +18,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Registro da classificação feita pela IA para um chamado, incluindo modelo e versão do prompt.
+ */
 @Entity
 @Table(name = "ticket_classifications")
 @Getter
@@ -55,6 +58,10 @@ public class TicketClassification {
     @Column(name = "review_reason")
     private String reviewReason;
 
+    /**
+     * Cria o registro a partir do resultado validado.
+     * Quando a resposta da IA é inválida, o resultado é nulo e resta apenas o motivo da revisão.
+     */
     TicketClassification(TicketEntity ticket, String modelId, String promptVersion,
             JsonNode result, String reviewReason) {
         this.ticket = ticket;

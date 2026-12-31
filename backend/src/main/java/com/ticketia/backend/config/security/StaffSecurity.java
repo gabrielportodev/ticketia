@@ -18,10 +18,17 @@ import com.ticketia.backend.shared.dtos.ApiResponse;
 
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Define a segurança por sessão das rotas da área de atendentes.
+ */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class StaffSecurity {
 
+    /**
+     * Protege as rotas /staff com login, logout e CSRF, respondendo com status HTTP em vez de redirecionar.
+     * Tem prioridade sobre a cadeia geral e deixa públicos apenas o login e a obtenção do token CSRF.
+     */
     @Bean
     @Order(1)
     SecurityFilterChain staffSecurityFilterChain(HttpSecurity http, ObjectMapper json, StaffAccounts accounts) {
@@ -50,6 +57,9 @@ class StaffSecurity {
                 .build();
     }
 
+    /**
+     * Escreve uma resposta de erro em JSON com o status e a mensagem informados.
+     */
     private void reject(HttpServletResponse response, ObjectMapper json, HttpStatus status, String message)
             throws IOException {
         response.setStatus(status.value());

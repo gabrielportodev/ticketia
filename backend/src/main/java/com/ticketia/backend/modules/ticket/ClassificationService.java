@@ -7,6 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Aplica o resultado da triagem por IA aos chamados.
+ */
 @Service
 @RequiredArgsConstructor
 public class ClassificationService {
@@ -15,6 +18,11 @@ public class ClassificationService {
     private final ClassificationRepository classifications;
     private final ClassificationValidator validator;
 
+    /**
+     * Grava a classificação e encaminha o chamado ao setor sugerido pela IA.
+     * Respostas inválidas ou com pedido de revisão deixam o chamado sem setor, em revisão.
+     * Não faz nada se o chamado já saiu da triagem, preservando decisões anteriores.
+     */
     @Transactional
     public void apply(UUID protocol, String response, String modelId, String promptVersion) {
         var ticket = tickets.findByProtocol(protocol).orElseThrow();

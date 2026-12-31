@@ -57,6 +57,10 @@ import com.ticketia.backend.modules.ticket.TicketStatus;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Testa o fluxo de mensageria com RabbitMQ em contêiner e um provedor de IA simulado.
+ * Só roda com a propriedade ticketia.test.messaging=true.
+ */
 @SpringBootTest(properties = {
         "ticketia.ai.model=test-model",
         "ticketia.ai.api-key=test-key",
@@ -109,6 +113,9 @@ class TicketMessagingIntegrationTests {
     @MockitoSpyBean
     private AiClassifier classifier;
 
+    /**
+     * Inicia o provedor simulado e aponta a aplicação para o schema, o broker e a fila de teste.
+     */
     @DynamicPropertySource
     static void configureTestServices(DynamicPropertyRegistry registry) throws IOException {
         provider = startProvider();
@@ -122,6 +129,9 @@ class TicketMessagingIntegrationTests {
         registry.add("ticketia.ai.base-url", () -> "http://127.0.0.1:" + provider.getAddress().getPort() + "/openai/v1");
     }
 
+    /**
+     * Garante que o chamado passa pela fila, é encaminhado e que a IA é chamada fora de transação.
+     */
     @Test
     void routesCommittedTicketThroughRabbitAndRecordsCompletion() throws Exception {
         String message = "Fui cobrado duas vezes";
@@ -141,6 +151,9 @@ class TicketMessagingIntegrationTests {
         verify(classifier).classify(message);
     }
 
+    /**
+     * Garante que um chamado aberto com o RabbitMQ fora do ar é publicado quando ele volta.
+     */
     @Test
     void publishesStoredTicketWhenRabbitMqComesBack() throws Exception {
         String message = "Fui cobrado enquanto a fila estava indisponível.";
@@ -167,6 +180,10 @@ class TicketMessagingIntegrationTests {
         verify(classifier).classify(message);
     }
 
+    /**
+     * Garante quatro tentativas com atraso crescente, envio à DLQ e reprocessamento do mesmo evento.
+     * Também confere que duplicatas são ignoradas e que só revisores podem reprocessar.
+     */
     @Test
     void backsOffOnProviderHttpErrorsAndReplaysTheOriginalEvent() throws Exception {
         String message = "O valor da cobrança está incorreto.";
@@ -204,6 +221,9 @@ class TicketMessagingIntegrationTests {
         verify(classifier, times(5)).classify(message);
     }
 
+    /**
+     * Garante que um encaminhamento manual feito durante o reprocessamento prevalece sobre a IA.
+     */
     @Test
     void preservesManualRoutingWhileReprocessingIsInFlight() throws Exception {
         String message = "Preciso conferir uma cobrança.";
@@ -224,6 +244,9 @@ class TicketMessagingIntegrationTests {
         replay(protocol).andExpect(status().isConflict());
     }
 
+    /**
+     * Garante que uma mensagem malformada vai para a DLQ com o motivo, sem chamar a IA.
+     */
     @Test
     void deadLettersMalformedDeliveriesWithoutCallingTheClassifier() {
         var message = MessageBuilder.withBody(new byte[] {'{'}).build();
@@ -236,6 +259,9 @@ class TicketMessagingIntegrationTests {
         verifyNoInteractions(classifier);
     }
 
+    /**
+     * Inicia um provedor de IA local que falha nas quatro primeiras chamadas e responde a partir da quinta.
+     */
     private static HttpServer startProvider() throws IOException {
         var mapper = JsonMapper.builder().build();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -259,11 +285,17 @@ class TicketMessagingIntegrationTests {
         return server;
     }
 
+    /**
+     * Executa um comando do rabbitmqctl no contêiner e confere se terminou com sucesso.
+     */
     private void runBrokerCommand(String command) throws IOException, InterruptedException {
         var result = BROKER.execInContainer("rabbitmqctl", command);
         assertThat(result.getExitCode()).as("rabbitmqctl %s: %s", command, result.getStderr()).isZero();
     }
 
+    /**
+     * Abre um chamado pela API e retorna o protocolo.
+     */
     private UUID createTicket(String message) throws Exception {
         var response = mvc.perform(post("/tickets").contentType(MediaType.APPLICATION_JSON)
                 .content(json.createObjectNode().put("message", message).toString()))
@@ -273,10 +305,16 @@ class TicketMessagingIntegrationTests {
         return UUID.fromString(data.required("protocol").asString());
     }
 
+    /**
+     * Busca o evento de outbox do chamado.
+     */
     private TicketOutboxEvent eventFor(UUID protocol) {
         return outbox.findByProtocol(protocol).orElseThrow();
     }
 
+    /**
+     * Espera o evento falhar e confere se a mensagem recebida na DLQ corresponde a ele.
+     */
     private TicketOutboxEvent awaitDeadLetter(UUID protocol) throws Exception {
         await().atMost(WAIT).untilAsserted(() -> {
             assertThat(eventFor(protocol).getFailedAt()).isNotNull();
@@ -289,15 +327,24 @@ class TicketMessagingIntegrationTests {
         return event;
     }
 
+    /**
+     * Solicita o reprocessamento do chamado como revisor.
+     */
     private ResultActions replay(UUID protocol) throws Exception {
         return mvc.perform(post("/staff/tickets/{protocol}/reprocess", protocol).with(staff(true)).with(csrf()));
     }
 
+    /**
+     * Simula um atendente autenticado, revisor ou do setor financeiro.
+     */
     private UserRequestPostProcessor staff(boolean reviewer) {
         return user("test-staff").authorities(new SimpleGrantedAuthority("ROLE_STAFF"),
                 new SimpleGrantedAuthority(reviewer ? "ROLE_REVIEWER" : "DEPARTMENT_FINANCE"));
     }
 
+    /**
+     * Encerra os serviços e remove o schema e as filas criados para os testes.
+     */
     @AfterAll
     static void removeTestSchema(@Autowired ScheduledAnnotationBeanPostProcessor schedules,
             @Autowired RabbitListenerEndpointRegistry listeners, @Autowired JdbcTemplate jdbc,

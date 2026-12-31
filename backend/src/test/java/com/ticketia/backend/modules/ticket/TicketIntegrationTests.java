@@ -22,6 +22,9 @@ import com.ticketia.backend.modules.messaging.TicketOutboxRepository;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Testa a abertura de chamados e a aplicação da classificação da IA.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -52,6 +55,9 @@ class TicketIntegrationTests {
             {"category":"FINANCE","priority":"HIGH","subject":"Cobrança duplicada","requires_review":false}
             """;
 
+    /**
+     * Garante que o chamado e seu evento são gravados e que a API retorna o protocolo pendente de triagem.
+     */
     @Test
     void returnsProtocolForStoredTicketPendingTriage() throws Exception {
         String message = "  Fui cobrado duas vezes.  ";
@@ -84,6 +90,9 @@ class TicketIntegrationTests {
         assertThat(Instant.parse(data.required("created_at").asString())).isEqualTo(storedTicket.getCreatedAt());
     }
 
+    /**
+     * Garante que mensagens ausentes ou em branco resultam em erro 400.
+     */
     @ParameterizedTest
     @ValueSource(strings = {"", "{}", "{\"message\":null}", "{\"message\":\"\"}", "{\"message\":\"   \"}"})
     void rejectsMissingOrBlankMessage(String body) throws Exception {
@@ -96,6 +105,9 @@ class TicketIntegrationTests {
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
 
+    /**
+     * Garante que o chamado é encaminhado e que uma nova entrega não altera o primeiro resultado.
+     */
     @Test
     void routesFinanceTicketAndPreservesOriginalResultOnRedelivery() throws Exception {
         UUID protocol = receiveTicket();
@@ -119,6 +131,9 @@ class TicketIntegrationTests {
         assertThat(result.getPromptVersion()).isEqualTo("v1");
     }
 
+    /**
+     * Garante que a classificação é mantida quando a IA pede revisão, sem definir o setor.
+     */
     @Test
     void retainsValidClassificationWhenModelRequestsReview() throws Exception {
         UUID protocol = receiveTicket();
@@ -133,6 +148,9 @@ class TicketIntegrationTests {
         assertThat(result.getReviewReason()).isEqualTo("MODEL_REQUESTED_REVIEW");
     }
 
+    /**
+     * Garante que respostas inválidas da IA levam o chamado para revisão, sem setor.
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"category\":\"FINANCE\",\"priority\":\"HIGH\",\"subject\":\"Cobrança duplicada\"}",
@@ -153,6 +171,9 @@ class TicketIntegrationTests {
         assertThat(result.getReviewReason()).isEqualTo("INVALID_RESPONSE");
     }
 
+    /**
+     * Abre um chamado pela API e retorna o protocolo.
+     */
     private UUID receiveTicket() throws Exception {
         var response = mvc.perform(post("/tickets")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -162,6 +183,9 @@ class TicketIntegrationTests {
         return UUID.fromString(json.readTree(response.getContentAsByteArray()).at("/data/protocol").asString());
     }
 
+    /**
+     * Recarrega o chamado do banco e confere se a mensagem original foi preservada.
+     */
     private TicketEntity reload(UUID protocol) {
         entityManager.flush();
         entityManager.clear();

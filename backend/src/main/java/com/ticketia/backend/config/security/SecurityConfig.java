@@ -9,10 +9,17 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
+/**
+ * Define a segurança das rotas que não pertencem à área de atendentes.
+ */
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
+    /**
+     * Libera a abertura e a consulta de chamados e o health check; qualquer outra rota exige autenticação.
+     * O CSRF é dispensado apenas nas duas rotas públicas de chamados.
+     */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
         var paths = PathPatternRequestMatcher.withDefaults();

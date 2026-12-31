@@ -15,15 +15,27 @@ import java.util.stream.Collectors;
 
 import com.ticketia.backend.modules.department.Department;
 
+/**
+ * Gera o relatório que compara a IA com o classificador por palavras-chave.
+ */
 final class ClassificationEvaluationReport implements AutoCloseable {
 
+    /**
+     * Previsão da IA para uma mensagem, com desfecho, latência e novas tentativas após HTTP 429.
+     */
     record Prediction(Department department, String outcome, long startedAt, double latencyMs, int rateLimitRetries) {
     }
 
+    /**
+     * Resultado de um exemplo nos dois classificadores.
+     */
     private record Result(String id, Department expected, String message, Department baseline, double baselineMs,
             Prediction prediction) {
     }
 
+    /**
+     * Par formado pelo setor esperado e pelo setor previsto incorretamente.
+     */
     private record Confusion(Department expected, Department predicted) {
     }
 
@@ -34,6 +46,9 @@ final class ClassificationEvaluationReport implements AutoCloseable {
     private final String split;
     private final String model;
 
+    /**
+     * Prepara os arquivos de saída, remove o resumo anterior e escreve o cabeçalho do TSV.
+     */
     ClassificationEvaluationReport(String split, String model) throws IOException {
         this.split = split;
         this.model = model;
@@ -46,6 +61,9 @@ final class ClassificationEvaluationReport implements AutoCloseable {
         predictions.write("id\texpected\tkeyword\tkeyword_ms\tmodel\tmodel_outcome\tmodel_ms\t429_retries\tmessage\n");
     }
 
+    /**
+     * Registra o resultado de um exemplo e já o grava no TSV, para não perdê-lo se a execução parar.
+     */
     void add(String id, Department expected, String message, Department baseline, double baselineMs,
             Prediction prediction) throws IOException {
         results.add(new Result(id, expected, message, baseline, baselineMs, prediction));
@@ -55,6 +73,9 @@ final class ClassificationEvaluationReport implements AutoCloseable {
         predictions.flush();
     }
 
+    /**
+     * Gera o resumo em Markdown com as métricas dos dois classificadores e os desfechos da IA.
+     */
     void writeSummary() throws IOException {
         var summary = new StringBuilder("# Avaliação da classificação\n\n");
         summary.append("Conjunto `%s` com %d mensagens. Modelo `%s`, prompt v1. Início em `%s` (UTC).%n%n"
@@ -83,11 +104,17 @@ final class ClassificationEvaluationReport implements AutoCloseable {
         System.out.println("Evaluation report: " + summaryPath);
     }
 
+    /**
+     * Fecha o arquivo TSV de previsões.
+     */
     @Override
     public void close() throws IOException {
         predictions.close();
     }
 
+    /**
+     * Acrescenta ao resumo a acurácia, a latência, as métricas por setor e as cinco maiores confusões.
+     */
     private void appendMetrics(StringBuilder summary, String name, Function<Result, Department> classifier,
             List<Double> latencies) {
         long correct = results.stream().filter(row -> row.expected() == classifier.apply(row)).count();
@@ -133,18 +160,30 @@ final class ClassificationEvaluationReport implements AutoCloseable {
         summary.append("\n");
     }
 
+    /**
+     * Conta quantas previsões terminaram com o desfecho informado.
+     */
     private long countOutcome(String outcome) {
         return results.stream().filter(row -> row.prediction().outcome().equals(outcome)).count();
     }
 
+    /**
+     * Calcula o percentil de uma lista já ordenada.
+     */
     private static double percentile(List<Double> sorted, double fraction) {
         return sorted.get((int) Math.ceil(fraction * sorted.size()) - 1);
     }
 
+    /**
+     * Formata a proporção como porcentagem, usando um travessão quando o denominador é zero.
+     */
     private static String percentage(long numerator, long denominator) {
         return denominator == 0 ? "—" : String.format(Locale.ROOT, "%.2f%%", 100.0 * numerator / denominator);
     }
 
+    /**
+     * Retorna o nome do setor ou NO_PREDICTION quando não houve previsão.
+     */
     private static String label(Department department) {
         return department == null ? "NO_PREDICTION" : department.name();
     }

@@ -16,6 +16,9 @@ import com.ticketia.backend.shared.dtos.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Expõe as rotas públicas de abertura e consulta de chamados.
+ */
 @RestController
 @RequestMapping("/tickets")
 @RequiredArgsConstructor
@@ -23,6 +26,9 @@ public class TicketController {
 
     private final TicketService ticketService;
 
+    /**
+     * Abre um chamado e retorna o protocolo e a chave de consulta, sem permitir cache da resposta.
+     */
     @PostMapping
     public ResponseEntity<ApiResponse<CreateTicketResponse>> create(
             @Valid @RequestBody CreateTicketRequest request) {
@@ -31,6 +37,9 @@ public class TicketController {
                 .body(ApiResponse.success(ticket, "Atendimento registrado."));
     }
 
+    /**
+     * Consulta a resposta de um chamado usando o protocolo e a chave, sem permitir cache.
+     */
     @PostMapping("/lookup")
     public ResponseEntity<ApiResponse<TicketLookup.Result>> lookup(@Valid @RequestBody TicketLookup.Request request) {
         var result = ticketService.lookup(request);

@@ -12,6 +12,9 @@ import com.ticketia.backend.modules.ticket.ClassificationService;
 import com.ticketia.backend.modules.ticket.TicketRepository;
 import com.ticketia.backend.modules.ticket.TicketStatus;
 
+/**
+ * Grava, em transações curtas, o resultado de cada tentativa de triagem.
+ */
 @Service
 @Profile("worker")
 class TicketProcessing {
@@ -24,6 +27,9 @@ class TicketProcessing {
     private final String modelId;
     private final long initialDelayMillis;
 
+    /**
+     * Recebe as dependências, o modelo configurado e o atraso inicial entre as tentativas.
+     */
     TicketProcessing(TicketOutboxRepository outbox, TicketRepository tickets, ClassificationService classifications,
             @Value("${ticketia.ai.model}") String modelId,
             @Value("${ticketia.retry.initial-delay-ms:1000}") long initialDelayMillis) {
@@ -34,6 +40,9 @@ class TicketProcessing {
         this.initialDelayMillis = initialDelayMillis;
     }
 
+    /**
+     * Aplica a classificação ao chamado e conclui o evento, desde que a versão da entrega ainda seja a atual.
+     */
     @Transactional
     public void complete(UUID eventId, long version, String result) {
         var event = outbox.findByEventId(eventId).orElseThrow();
@@ -43,6 +52,10 @@ class TicketProcessing {
         }
     }
 
+    /**
+     * Agenda uma nova tentativa, dobrando o atraso a cada falha, ou encerra o evento após a quarta.
+     * Se o chamado já saiu da triagem, por exemplo por decisão manual, apenas conclui o evento.
+     */
     @Transactional
     public void fail(UUID eventId, long version) {
         var event = outbox.findByEventId(eventId).orElseThrow();

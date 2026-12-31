@@ -17,6 +17,9 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Consome a fila de chamados recebidos e executa a triagem por IA.
+ */
 @Service
 @Profile("worker")
 @RequiredArgsConstructor
@@ -30,6 +33,11 @@ class TicketWorker {
     private final TicketProcessing processing;
     private final TicketMessagePublisher publisher;
 
+    /**
+     * Valida a mensagem, chama a IA e grava o resultado, ignorando entregas duplicadas ou antigas.
+     * Mensagens inválidas vão para a DLQ e falhas da IA geram uma nova tentativa.
+     * A chamada à IA acontece fora de transação para não prender o banco durante a espera.
+     */
     @RabbitListener(queues = "#{ticketReceivedQueue.name}")
     void receive(Message message) throws Exception {
         TicketOutboxEvent event;
@@ -64,6 +72,9 @@ class TicketWorker {
         processing.complete(event.getEventId(), version, result);
     }
 
+    /**
+     * Lê a mensagem e confere se ela corresponde ao evento gravado no outbox, rejeitando-a caso contrário.
+     */
     private TicketOutboxEvent readEvent(Message message) {
         TicketReceived received;
         try {
@@ -82,6 +93,9 @@ class TicketWorker {
         return event;
     }
 
+    /**
+     * Lê a versão da entrega no cabeçalho, usando zero quando ele não existe e rejeitando valores inválidos.
+     */
     private long readVersion(Message message) {
         Object version = message.getMessageProperties().getHeaders().get(TicketReceived.DELIVERY_VERSION_HEADER);
         if (version == null) {

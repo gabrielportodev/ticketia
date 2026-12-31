@@ -15,9 +15,15 @@ import com.ticketia.backend.modules.ticket.TicketController;
 import com.ticketia.backend.modules.ticket.dtos.TicketLookup;
 import com.ticketia.backend.shared.dtos.ApiResponse;
 
+/**
+ * Converte os erros das rotas públicas de chamados para o formato padrão da API.
+ */
 @RestControllerAdvice(assignableTypes = TicketController.class)
 public class TicketErrorHandler {
 
+    /**
+     * Responde 400 para campos inválidos, com mensagem específica para consulta ou abertura.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleInvalidMessage(MethodArgumentNotValidException error) {
@@ -27,12 +33,18 @@ public class TicketErrorHandler {
         return ApiResponse.error("A mensagem é obrigatória.");
     }
 
+    /**
+     * Mantém o status e a mensagem definidos pelas regras de negócio, sem permitir cache.
+     */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiResponse<Void>> handleStatus(ResponseStatusException error) {
         return ResponseEntity.status(error.getStatusCode()).cacheControl(CacheControl.noStore())
                 .body(ApiResponse.error(error.getReason()));
     }
 
+    /**
+     * Responde 400 quando o corpo da requisição não é um JSON válido.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleUnreadableBody() {

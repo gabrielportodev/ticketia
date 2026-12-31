@@ -6,6 +6,9 @@ import java.util.UUID;
 import com.ticketia.backend.modules.ticket.TicketStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Comprovante de abertura, com o protocolo e a chave que permite consultar o chamado.
+ */
 public record CreateTicketResponse(
         @JsonProperty("protocol")
         UUID protocol,

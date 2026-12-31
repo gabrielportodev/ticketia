@@ -24,13 +24,22 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Testa os dados de avaliação e compara a IA com o classificador por palavras-chave.
+ */
 class ClassificationEvaluationTests {
 
     private static final int MAX_RATE_LIMIT_RETRIES = 2;
 
+    /**
+     * Mensagem de avaliação com o setor esperado.
+     */
     private record Example(String id, Department expected, String message) {
     }
 
+    /**
+     * Garante que os dois conjuntos têm a mesma quantidade por setor e nenhuma mensagem vazia ou repetida.
+     */
     @Test
     void keepsBothSplitsBalancedAndMessagesUnique() throws IOException {
         var development = load("development");
@@ -44,6 +53,9 @@ class ClassificationEvaluationTests {
         assertThat(messages).allMatch(message -> !message.isBlank()).doesNotHaveDuplicates();
     }
 
+    /**
+     * Garante que as palavras-chave ignoram acentos, exigem palavras inteiras e tratam empates como OTHER.
+     */
     @Test
     void keywordBaselineMatchesWholeWordsAndResolvesTiesAsOther() {
         var classifier = new KeywordClassifier();
@@ -53,6 +65,10 @@ class ClassificationEvaluationTests {
         assertThat(classifier.classify("Enviei pelo aplicativo um pixel verde")).isEqualTo(Department.OTHER);
     }
 
+    /**
+     * Avalia o classificador de produção com o provedor real e gera o relatório comparativo.
+     * Só roda quando ticketia.evaluation.split informa o conjunto de mensagens.
+     */
     @Test
     @EnabledIfSystemProperty(named = "ticketia.evaluation.split", matches = "development|holdout")
     void comparesProductionClassifierWithKeywords() throws IOException, InterruptedException {
@@ -91,6 +107,9 @@ class ClassificationEvaluationTests {
         }
     }
 
+    /**
+     * Obtém a previsão da IA, repetindo até duas vezes em HTTP 429 e registrando outros erros como falha.
+     */
     private static ClassificationEvaluationReport.Prediction predict(
             AiClassifier classifier, ClassificationValidator validator, String message, long interval)
             throws InterruptedException {
@@ -117,6 +136,9 @@ class ClassificationEvaluationTests {
         }
     }
 
+    /**
+     * Lê em nanossegundos a espera pedida em retry-after, assumindo 5 segundos se ausente ou inválida.
+     */
     private static long retryDelay(OpenAIServiceException failure) {
         var values = failure.headers().values("retry-after");
         if (values.isEmpty()) {
@@ -129,6 +151,9 @@ class ClassificationEvaluationTests {
         }
     }
 
+    /**
+     * Classifica e valida uma mensagem, convertendo o resultado em previsão.
+     */
     private static ClassificationEvaluationReport.Prediction classify(AiClassifier classifier,
             ClassificationValidator validator, String message, long start, int retries) {
         var result = validator.validate(classifier.classify(message)).orElse(null);
@@ -140,6 +165,9 @@ class ClassificationEvaluationTests {
         return new ClassificationEvaluationReport.Prediction(category, outcome, start, elapsedMs(start), retries);
     }
 
+    /**
+     * Carrega os exemplos do arquivo TSV do conjunto informado.
+     */
     private static List<Example> load(String split) throws IOException {
         var file = new ClassPathResource("evaluation/" + split + ".tsv");
         try (var reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
@@ -156,6 +184,9 @@ class ClassificationEvaluationTests {
         }
     }
 
+    /**
+     * Calcula os milissegundos decorridos desde o instante informado.
+     */
     private static double elapsedMs(long start) {
         return (System.nanoTime() - start) / 1_000_000.0;
     }

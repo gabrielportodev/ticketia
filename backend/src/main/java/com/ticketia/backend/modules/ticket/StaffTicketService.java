@@ -28,6 +28,9 @@ import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Summary;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Reúne as regras de consulta e atendimento de chamados pelos atendentes.
+ */
 @Service
 @RequiredArgsConstructor
 class StaffTicketService {
@@ -41,6 +44,10 @@ class StaffTicketService {
     private final TicketOutboxRepository outbox;
     private final TicketReplyRepository replies;
 
+    /**
+     * Busca uma página da fila respeitando o setor do atendente e os filtros informados.
+     * A numeração começa em 1, e uma página inválida resulta em erro 400.
+     */
     @Transactional(readOnly = true)
     public Page<Summary> list(StaffAccess access, Department department, TicketStatus status,
             Boolean triageFailed, int page) {
@@ -52,6 +59,10 @@ class StaffTicketService {
                 triageFailed, PageRequest.of(page - 1, PAGE_SIZE));
     }
 
+    /**
+     * Soma os indicadores dos setores visíveis ao atendente.
+     * O dia atual é calculado no fuso de São Paulo.
+     */
     @Transactional(readOnly = true)
     public Overview overview(StaffAccess access, Department department) {
         var today = LocalDate.now(DASHBOARD_ZONE);
@@ -74,6 +85,10 @@ class StaffTicketService {
         return new Overview(receivedToday, automaticallyClassified, pendingReview, distribution);
     }
 
+    /**
+     * Reúne chamado, classificação, histórico, resposta e ações disponíveis para o atendente.
+     * Um chamado fora do alcance do atendente resulta em 404, como se não existisse.
+     */
     @Transactional(readOnly = true)
     public Detail detail(StaffAccess access, UUID protocol) {
         var ticket = tickets.findById(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
@@ -98,6 +113,10 @@ class StaffTicketService {
                 changes, canReprocess, ticket.getAccessKeyHash() != null && reply == null, reply);
     }
 
+    /**
+     * Encaminha o chamado a um setor e registra a mudança no histórico.
+     * Não faz nada se o chamado já estiver encaminhado para esse mesmo setor.
+     */
     @Transactional
     public void route(StaffAccess access, UUID protocol, Department department) {
         var ticket = tickets.findByProtocol(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
@@ -112,7 +131,10 @@ class StaffTicketService {
         ticket.setStatus(TicketStatus.ROUTED);
     }
 
-    /** Serializes publishing with routing and prevents replacing an already published reply. */
+    /**
+     * Grava a única resposta permitida por chamado, recusando com 409 uma segunda resposta.
+     * O bloqueio do chamado impede que a resposta concorra com um encaminhamento ou outra resposta.
+     */
     @Transactional
     public void reply(StaffAccess access, UUID protocol, String message) {
         var ticket = tickets.findByProtocol(protocol).filter(candidate -> access.canAccess(candidate.getDepartment()))
@@ -127,6 +149,10 @@ class StaffTicketService {
         replies.save(new TicketReply(protocol, message.strip(), access.username(), Instant.now()));
     }
 
+    /**
+     * Reagenda a triagem de um chamado que esgotou as tentativas; apenas revisores podem usar.
+     * Resulta em 409 se o chamado já saiu da triagem ou se a falha ainda não chegou à DLQ.
+     */
     @Transactional
     public void reprocess(StaffAccess access, UUID protocol) {
         if (!access.reviewer()) {
@@ -143,16 +169,25 @@ class StaffTicketService {
         pendingEvent.reprocess();
     }
 
+    /**
+     * Monta o resumo do chamado, deixando assunto e prioridade nulos quando não há classificação.
+     */
     private Summary summary(TicketEntity ticket, TicketClassification classification, boolean triageFailed) {
         return new Summary(ticket.getProtocol(), ticket.getStatus(), ticket.getDepartment(), ticket.getCreatedAt(),
                 classification == null ? null : classification.getSubject(),
                 classification == null ? null : classification.getPriority(), triageFailed);
     }
 
+    /**
+     * Converte o setor para o texto gravado no banco, mantendo nulo quando não informado.
+     */
     private String code(Department department) {
         return department == null ? null : department.name();
     }
 
+    /**
+     * Cria o erro 404 padrão para chamados inexistentes ou inacessíveis.
+     */
     private ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Atendimento não encontrado.");
     }

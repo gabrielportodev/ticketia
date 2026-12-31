@@ -20,6 +20,9 @@ import com.ticketia.backend.modules.ticket.dtos.CreateTicketRequest;
 
 import jakarta.persistence.EntityManager;
 
+/**
+ * Testa a atomicidade entre a gravação do chamado e a do evento de outbox.
+ */
 @SpringBootTest
 class TicketOutboxRollbackTests {
 
@@ -35,6 +38,9 @@ class TicketOutboxRollbackTests {
     @MockitoSpyBean
     private TicketOutboxRepository outbox;
 
+    /**
+     * Garante que o chamado não é salvo quando o banco recusa o evento de outbox.
+     */
     @Test
     void rollsBackTicketWhenPostgresRejectsOutboxInsert() {
         var protocol = new AtomicReference<UUID>();

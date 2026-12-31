@@ -38,6 +38,9 @@ import com.ticketia.backend.modules.ticket.dtos.StaffTicketResponses.Overview;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Testa a autenticação, as permissões e as ações da área de atendentes.
+ */
 @SpringBootTest(properties = {"""
         ticketia.staff.users=[{"username":"reviewer","password":"reviewer-test","reviewer":true},{"username":"finance","password":"finance-test","department":"FINANCE"}]
         """, "spring.security.user.name=system", "spring.security.user.password=system-test"})
@@ -77,6 +80,9 @@ class StaffTicketIntegrationTests {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /**
+     * Garante que só quem tem a chave lê a resposta e que ela é única, validada e registra o autor.
+     */
     @Test
     void publishesAnAuditedReplyOnlyToTheCustomerWithTheAccessKey() throws Exception {
         var receipt = mvc.perform(post("/tickets").contentType(MediaType.APPLICATION_JSON)
@@ -141,6 +147,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(jsonPath("$.data.original_message").doesNotExist());
     }
 
+    /**
+     * Garante que as rotas de atendentes exigem login e CSRF e que o logout invalida a sessão.
+     */
     @Test
     void requiresAuthenticationAndCsrfForStaffRequests() throws Exception {
         mvc.perform(get("/staff/tickets"))
@@ -168,6 +177,9 @@ class StaffTicketIntegrationTests {
         assertThat(session.isInvalid()).isTrue();
     }
 
+    /**
+     * Garante que as contas de atendentes e a conta do sistema não funcionam uma no lugar da outra.
+     */
     @Test
     void keepsStaffCredentialsSeparateFromExistingBasicAuthentication() throws Exception {
         mvc.perform(get("/actuator").with(httpBasic("system", "system-test")))
@@ -181,6 +193,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Garante que o atendente só lista, consulta e encaminha chamados do próprio setor.
+     */
     @Test
     void scopesListDetailAndUpdatesToTheAssignedDepartment() throws Exception {
         UUID finance = createTicket("Cobrança duplicada.");
@@ -211,6 +226,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * Garante que o encaminhamento manual mantém a classificação original e registra o histórico.
+     */
     @Test
     void showsReviewQueueAndKeepsOriginalClassificationAndRoutingHistory() throws Exception {
         UUID protocol = createTicket("Fui cobrado duas vezes.");
@@ -241,6 +259,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(jsonPath("$.data.history[1].new_department").value("FINANCE"));
     }
 
+    /**
+     * Garante que uma classificação atrasada da IA não substitui a decisão manual.
+     */
     @Test
     void preservesManualDecisionWhenDelayedClassificationArrives() throws Exception {
         UUID protocol = createTicket("Não consigo usar a plataforma.");
@@ -260,6 +281,9 @@ class StaffTicketIntegrationTests {
         assertThat(classificationRecords.findById(protocol)).isEmpty();
     }
 
+    /**
+     * Garante a separação entre chamados pendentes e com falha e quando o reprocessamento é oferecido.
+     */
     @Test
     void separatesAwaitingAndFailedTriageAndExposesOnlyAvailableReviewActions() throws Exception {
         UUID pending = createTicket("Aguardo a triagem.");
@@ -310,6 +334,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(jsonPath("$.meta.total").value(0));
     }
 
+    /**
+     * Garante que os indicadores respeitam o setor do atendente e o dia no fuso de São Paulo.
+     */
     @Test
     void countsOverviewWithinTheDepartmentScopeAndSaoPauloDay() throws Exception {
         var zone = ZoneId.of("America/Sao_Paulo");
@@ -362,6 +389,9 @@ class StaffTicketIntegrationTests {
                 .andExpect(jsonPath("$.data.by_department").isEmpty());
     }
 
+    /**
+     * Consulta os indicadores pela API, com filtro opcional por setor.
+     */
     private Overview readOverview(MockHttpSession session, String department) throws Exception {
         var request = get("/staff/tickets/overview").session(session);
         if (department != null) {
@@ -371,20 +401,32 @@ class StaffTicketIntegrationTests {
         return json.treeToValue(json.readTree(response.getContentAsByteArray()).required("data"), Overview.class);
     }
 
+    /**
+     * Retorna o total de chamados do setor nos indicadores, ou zero se ele não aparecer.
+     */
     private long departmentTotal(Overview overview, String department) {
         return overview.byDepartment().stream()
                 .filter(entry -> Objects.equals(entry.department(), department))
                 .mapToLong(DepartmentTotal::total).sum();
     }
 
+    /**
+     * Altera a data de abertura do chamado diretamente no banco.
+     */
     private void setCreatedAt(UUID protocol, Instant createdAt) {
         jdbc.update("UPDATE tickets SET created_at = ? WHERE protocol = ?", Timestamp.from(createdAt), protocol);
     }
 
+    /**
+     * Grava um chamado diretamente no banco e retorna o protocolo.
+     */
     private UUID createTicket(String message) {
         return tickets.saveAndFlush(new TicketEntity(message)).getProtocol();
     }
 
+    /**
+     * Faz login como atendente e confere se o identificador da sessão foi trocado.
+     */
     private MockHttpSession login(String username, String password) throws Exception {
         var csrf = csrf(null);
         String previousId = csrf.session().getId();
@@ -402,6 +444,9 @@ class StaffTicketIntegrationTests {
         return session;
     }
 
+    /**
+     * Obtém um token CSRF na sessão informada ou em uma nova.
+     */
     private Csrf csrf(MockHttpSession session) throws Exception {
         var request = get("/staff/csrf");
         if (session != null) {
@@ -413,6 +458,9 @@ class StaffTicketIntegrationTests {
                 data.required("header").asString(), data.required("token").asString());
     }
 
+    /**
+     * Envia o encaminhamento do chamado com um token CSRF válido.
+     */
     private ResultActions sendRoute(MockHttpSession session, UUID protocol,
             String department) throws Exception {
         var csrf = csrf(session);
@@ -422,6 +470,9 @@ class StaffTicketIntegrationTests {
                 .content(json.writeValueAsBytes(Map.of("department", department))));
     }
 
+    /**
+     * Token CSRF e a sessão à qual ele pertence.
+     */
     private record Csrf(MockHttpSession session, String header, String token) {
     }
 }

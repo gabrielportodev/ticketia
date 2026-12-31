@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Publica no RabbitMQ os eventos pendentes gravados na tabela de outbox.
+ */
 @Service
 @Profile("publisher")
 @RequiredArgsConstructor
@@ -19,6 +22,10 @@ public class OutboxPublisher {
     private final TicketMessagePublisher publisher;
     private final ObjectMapper json;
 
+    /**
+     * Publica o próximo evento disponível e o marca como publicado após a confirmação do broker.
+     * Eventos com tentativas esgotadas vão para a DLQ; se o envio falhar, o evento continua pendente.
+     */
     @Scheduled(fixedDelayString = "${ticketia.outbox.interval-ms:250}")
     @Transactional(rollbackFor = Exception.class)
     public void publishNext() throws Exception {

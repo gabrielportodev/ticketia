@@ -30,6 +30,9 @@ import com.ticketia.backend.shared.dtos.ResponseMeta;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Expõe as rotas de atendimento usadas pelos atendentes.
+ */
 @RestController
 @RequestMapping("/staff/tickets")
 @RequiredArgsConstructor
@@ -37,6 +40,9 @@ public class StaffTicketController {
 
     private final StaffTicketService tickets;
 
+    /**
+     * Lista uma página da fila de chamados visíveis ao atendente, com filtros opcionais.
+     */
     @GetMapping
     ApiResponse<List<Summary>> list(Authentication authentication,
             @RequestParam(required = false) Department department,
@@ -49,6 +55,9 @@ public class StaffTicketController {
         return ApiResponse.success(result.getContent(), "Atendimentos consultados.", meta, null);
     }
 
+    /**
+     * Retorna os indicadores do painel, com filtro opcional por setor.
+     */
     @GetMapping("/overview")
     ApiResponse<Overview> overview(Authentication authentication,
             @RequestParam(required = false) Department department) {
@@ -56,11 +65,17 @@ public class StaffTicketController {
                 "Indicadores de atendimento consultados.");
     }
 
+    /**
+     * Retorna os detalhes de um chamado pelo protocolo.
+     */
     @GetMapping("/{protocol}")
     ApiResponse<Detail> detail(Authentication authentication, @PathVariable UUID protocol) {
         return ApiResponse.success(tickets.detail(StaffAccess.from(authentication), protocol), "Atendimento consultado.");
     }
 
+    /**
+     * Encaminha manualmente o chamado para outro setor.
+     */
     @PatchMapping("/{protocol}/routing")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void route(Authentication authentication, @PathVariable UUID protocol,
@@ -68,12 +83,18 @@ public class StaffTicketController {
         tickets.route(StaffAccess.from(authentication), protocol, request.department());
     }
 
+    /**
+     * Solicita uma nova triagem por IA para um chamado que falhou.
+     */
     @PostMapping("/{protocol}/reprocess")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void reprocess(Authentication authentication, @PathVariable UUID protocol) {
         tickets.reprocess(StaffAccess.from(authentication), protocol);
     }
 
+    /**
+     * Envia a resposta do atendente ao cliente.
+     */
     @PostMapping("/{protocol}/reply")
     @ResponseStatus(HttpStatus.CREATED)
     void reply(Authentication authentication, @PathVariable UUID protocol,
@@ -81,9 +102,15 @@ public class StaffTicketController {
         tickets.reply(StaffAccess.from(authentication), protocol, request.message());
     }
 
+    /**
+     * Corpo da requisição de resposta, com mensagem obrigatória de até 4.000 caracteres.
+     */
     record ReplyRequest(@NotBlank @Size(max = 4000) String message) {
     }
 
+    /**
+     * Corpo da requisição de encaminhamento, com o setor de destino obrigatório.
+     */
     record RouteRequest(@NotNull Department department) {
     }
 }

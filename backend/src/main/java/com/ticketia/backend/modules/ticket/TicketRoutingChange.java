@@ -13,6 +13,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Registro de auditoria de um encaminhamento manual entre setores.
+ */
 @Entity
 @Table(name = "ticket_routing_history")
 @Getter
@@ -38,6 +41,9 @@ class TicketRoutingChange {
     @Column(name = "new_department", nullable = false)
     private String newDepartment;
 
+    /**
+     * Registra quem fez a mudança e os setores de origem e destino, usando o horário atual.
+     */
     TicketRoutingChange(UUID protocol, String changedBy, String previousDepartment, String newDepartment) {
         this.protocol = protocol;
         this.changedBy = changedBy;

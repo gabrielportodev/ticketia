@@ -21,12 +21,18 @@ import com.ticketia.backend.modules.department.Department;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Mantém em memória as contas de atendentes definidas em TICKETIA_STAFF_USERS.
+ */
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class StaffAccounts {
 
     private final AuthenticationManager authenticationManager;
 
+    /**
+     * Carrega as contas configuradas e monta um autenticador exclusivo para a área de atendentes.
+     */
     StaffAccounts(ObjectMapper json, @Value("${ticketia.staff.users}") String configuration) {
         var passwordEncoder = new BCryptPasswordEncoder();
         var users = loadUsers(json, configuration, passwordEncoder);
@@ -35,10 +41,17 @@ class StaffAccounts {
         authenticationManager = new ProviderManager(provider);
     }
 
+    /**
+     * Retorna o autenticador que valida usuário e senha dos atendentes.
+     */
     AuthenticationManager authenticationManager() {
         return authenticationManager;
     }
 
+    /**
+     * Converte o JSON de contas em usuários com senha BCrypt e falha na inicialização se algo for inválido.
+     * Cada conta deve ser de um revisor ou de um setor, nunca os dois.
+     */
     private List<UserDetails> loadUsers(ObjectMapper json, String configuration, PasswordEncoder passwordEncoder) {
         Account[] accounts;
         try {
@@ -76,6 +89,9 @@ class StaffAccounts {
         return users;
     }
 
+    /**
+     * Representa uma conta de atendente como descrita no JSON de configuração.
+     */
     private record Account(String username, String password, Department department, Boolean reviewer) {
     }
 }

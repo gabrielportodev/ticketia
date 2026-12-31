@@ -14,10 +14,17 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.Assert;
 
+/**
+ * Configura o cliente do modelo de IA usado na triagem (perfis "ai" e "worker").
+ */
 @Configuration(proxyBeanMethods = false)
 @Profile({"ai", "worker"})
 public class AiConfiguration {
 
+    /**
+     * Cria o modelo de chat com saída restrita ao JSON Schema da classificação e timeout de 30 segundos.
+     * As retentativas do cliente ficam desligadas porque o outbox já controla as novas tentativas.
+     */
     @Bean
     OpenAiChatModel classificationModel(
             @Value("${ticketia.ai.api-key}") String apiKey,

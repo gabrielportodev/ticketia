@@ -12,8 +12,14 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Testa a integração do classificador com um provedor de IA simulado por HTTP.
+ */
 class AiClassifierTests {
 
+    /**
+     * Garante que a requisição leva o modelo configurado, a mensagem do cliente e o schema em modo estrito.
+     */
     @Test
     void sendsConfiguredModelAndClassificationSchemaToProvider() throws Exception {
         var request = new AtomicReference<JsonNode>();

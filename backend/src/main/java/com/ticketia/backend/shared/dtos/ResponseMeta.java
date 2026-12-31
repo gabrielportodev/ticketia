@@ -7,6 +7,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Metadados de paginação das listagens da API.
+ */
 @Data
 @Builder
 @AllArgsConstructor

@@ -11,6 +11,9 @@ import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Envia mensagens de chamados ao RabbitMQ com confirmação de entrega.
+ */
 @Component
 @Profile({"publisher", "worker"})
 @RequiredArgsConstructor
@@ -20,6 +23,10 @@ class TicketMessagePublisher {
     private final Queue ticketReceivedQueue;
     private final Queue ticketDeadLetterQueue;
 
+    /**
+     * Envia a mensagem para a fila principal ou para a DLQ e espera até 5 segundos pela confirmação.
+     * Lança exceção se o broker recusar a mensagem ou não conseguir roteá-la.
+     */
     void send(Message message, boolean deadLetter) throws Exception {
         String queue = (deadLetter ? ticketDeadLetterQueue : ticketReceivedQueue).getName();
         var correlation = new CorrelationData();
