@@ -6,6 +6,8 @@ O TicketIA recebe mensagens de clientes, gera um protocolo e usa IA para encamin
 
 O cliente acompanha o atendimento em `/track`, com o protocolo e uma chave de consulta. Em `/staff`, a equipe corrige encaminhamentos, reprocessa falhas, responde e encerra chamados.
 
+![Fila de atendimentos com setor, status e prioridade de cada chamado](assets/linkedin-telas.png)
+
 ## Stack
 
 - **Backend:** Java 21, Spring Boot, PostgreSQL e Flyway
@@ -67,6 +69,7 @@ A IA foi comparada a uma regra de palavras-chave em 160 mensagens fictícias em 
 
 - A IA encaminhou 152 chamados sem revisão e acertou o setor de 126 deles (82,89%).
 - O principal erro foi classificar mensagens de `OTHER` como `SUPPORT`: 20 dos 27 erros.
+- Depois dessa rodada, o prompt passou a definir o que cada setor cobre. Os números acima são da versão anterior.
 - A latência não inclui o tempo de fila nem as esperas por limite de uso da Groq.
 
 ## Trade-offs

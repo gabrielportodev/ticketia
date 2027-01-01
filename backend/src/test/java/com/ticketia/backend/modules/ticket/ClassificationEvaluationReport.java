@@ -39,6 +39,9 @@ final class ClassificationEvaluationReport implements AutoCloseable {
     private record Confusion(Department expected, Department predicted) {
     }
 
+    private static final String HEADER =
+            "id\texpected\tkeyword\tkeyword_ms\tmodel\tmodel_outcome\tmodel_ms\t429_retries\tmessage";
+
     private final List<Result> results = new ArrayList<>();
     private final Instant startedAt = Instant.now();
     private final Path summaryPath;
@@ -47,9 +50,10 @@ final class ClassificationEvaluationReport implements AutoCloseable {
     private final String model;
 
     /**
-     * Prepara os arquivos de saída, remove o resumo anterior e escreve o cabeçalho do TSV.
+     * Prepara os arquivos de saída e remove o resumo anterior.
+     * Ao retomar, mantém as respostas já obtidas e descarta as falhas do provedor, que serão refeitas.
      */
-    ClassificationEvaluationReport(String split, String model) throws IOException {
+    ClassificationEvaluationReport(String split, String model, String version, boolean resume) throws IOException {
         this.split = split;
         this.model = model;
         Path target = Path.of("backend", "target");
@@ -57,8 +61,53 @@ final class ClassificationEvaluationReport implements AutoCloseable {
         String name = "classification-evaluation-" + split;
         summaryPath = target.resolve(name + ".md");
         Files.deleteIfExists(summaryPath);
-        predictions = Files.newBufferedWriter(target.resolve(name + ".tsv"));
-        predictions.write("id\texpected\tkeyword\tkeyword_ms\tmodel\tmodel_outcome\tmodel_ms\t429_retries\tmessage\n");
+        Path predictionsPath = target.resolve(name + ".tsv");
+        var previous = resume && Files.exists(predictionsPath)
+                ? readAnswered(predictionsPath, version) : List.<Result>of();
+        predictions = Files.newBufferedWriter(predictionsPath);
+        predictions.write(versionLine(version) + "\n" + HEADER + "\n");
+        predictions.flush();
+        for (var row : previous) {
+            add(row.id(), row.expected(), row.message(), row.baseline(), row.baselineMs(), row.prediction());
+        }
+    }
+
+    /**
+     * Informa se o exemplo já tem resultado neste relatório.
+     */
+    boolean contains(String id) {
+        return results.stream().anyMatch(row -> row.id().equals(id));
+    }
+
+    /**
+     * Retorna a quantidade de exemplos com resultado.
+     */
+    int size() {
+        return results.size();
+    }
+
+    /**
+     * Lê as respostas de uma execução anterior, recusando arquivos gerados com outro prompt, schema ou modelo.
+     */
+    private static List<Result> readAnswered(Path path, String version) throws IOException {
+        var lines = Files.readAllLines(path);
+        if (lines.size() < 2 || !lines.getFirst().equals(versionLine(version)) || !lines.get(1).equals(HEADER)) {
+            throw new IllegalStateException("Cannot resume " + path + ": prompt, schema or model has changed");
+        }
+        return lines.stream().skip(2).map(line -> line.split("\t", -1))
+                .filter(fields -> !fields[5].equals("PROVIDER_ERROR"))
+                .map(fields -> new Result(fields[0], Department.valueOf(fields[1]), fields[8],
+                        Department.valueOf(fields[2]), Double.parseDouble(fields[3]),
+                        new Prediction(fields[4].equals("NO_PREDICTION") ? null : Department.valueOf(fields[4]),
+                                fields[5], 0, Double.parseDouble(fields[6]), Integer.parseInt(fields[7]))))
+                .toList();
+    }
+
+    /**
+     * Monta a linha que identifica a versão do classificador no TSV.
+     */
+    private static String versionLine(String version) {
+        return "# version " + version;
     }
 
     /**
@@ -78,7 +127,7 @@ final class ClassificationEvaluationReport implements AutoCloseable {
      */
     void writeSummary() throws IOException {
         var summary = new StringBuilder("# Avaliação da classificação\n\n");
-        summary.append("Conjunto `%s` com %d mensagens. Modelo `%s`, prompt v1. Início em `%s` (UTC).%n%n"
+        summary.append("Conjunto `%s` com %d mensagens. Modelo `%s`, prompt v2. Início em `%s` (UTC).%n%n"
                 .formatted(split, results.size(), model, startedAt));
         summary.append("Acurácia e métricas por setor usam a categoria válida, inclusive quando a IA pede revisão. "
                 + "Falhas do provedor e respostas inválidas contam como erros na acurácia e no recall do setor esperado.\n\n");

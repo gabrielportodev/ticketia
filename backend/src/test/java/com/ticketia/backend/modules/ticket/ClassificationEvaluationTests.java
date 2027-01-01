@@ -1,14 +1,21 @@
 package com.ticketia.backend.modules.ticket;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
 
@@ -35,6 +42,12 @@ class ClassificationEvaluationTests {
      * Mensagem de avaliação com o setor esperado.
      */
     private record Example(String id, Department expected, String message) {
+    }
+
+    /**
+     * Sinaliza que a cota do provedor acabou e que a avaliação deve parar.
+     */
+    private static class QuotaExhaustedException extends RuntimeException {
     }
 
     /**
@@ -66,8 +79,36 @@ class ClassificationEvaluationTests {
     }
 
     /**
+     * Garante que a retomada mantém as respostas, refaz as falhas e recusa outra versão do classificador.
+     */
+    @Test
+    void resumesAnsweredPredictionsOnlyForTheSameVersion() throws IOException {
+        String split = "resume-test";
+        var answered = new ClassificationEvaluationReport.Prediction(Department.FINANCE, "ROUTED", 0, 12.5, 1);
+        var failed = new ClassificationEvaluationReport.Prediction(null, "PROVIDER_ERROR", 0, 3, 0);
+        try {
+            try (var report = new ClassificationEvaluationReport(split, "model", "v1", false)) {
+                report.add("a", Department.FINANCE, "Cobrança", Department.FINANCE, 0.1, answered);
+                report.add("b", Department.OTHER, "Elogio", Department.OTHER, 0.1, failed);
+            }
+            assertThatThrownBy(() -> new ClassificationEvaluationReport(split, "model", "v2", true))
+                    .isInstanceOf(IllegalStateException.class);
+            for (int run = 0; run < 2; run++) {
+                try (var report = new ClassificationEvaluationReport(split, "model", "v1", true)) {
+                    assertThat(report.size()).isEqualTo(1);
+                    assertThat(report.contains("a")).isTrue();
+                    assertThat(report.contains("b")).isFalse();
+                }
+            }
+        } finally {
+            Files.deleteIfExists(Path.of("backend", "target", "classification-evaluation-" + split + ".tsv"));
+        }
+    }
+
+    /**
      * Avalia o classificador de produção com o provedor real e gera o relatório comparativo.
      * Só roda quando ticketia.evaluation.split informa o conjunto de mensagens.
+     * Se a cota acabar, para sem gerar o resumo; ticketia.evaluation.resume=true continua de onde parou.
      */
     @Test
     @EnabledIfSystemProperty(named = "ticketia.evaluation.split", matches = "development|holdout")
@@ -87,9 +128,13 @@ class ClassificationEvaluationTests {
             context.refresh();
             var classifier = context.getBean(AiClassifier.class);
             String model = context.getEnvironment().getRequiredProperty("ticketia.ai.model");
-            try (var report = new ClassificationEvaluationReport(split, model)) {
+            try (var report = new ClassificationEvaluationReport(split, model, classifierVersion(model),
+                    Boolean.getBoolean("ticketia.evaluation.resume"))) {
                 long previousStart = System.nanoTime() - interval;
                 for (var example : examples) {
+                    if (report.contains(example.id())) {
+                        continue;
+                    }
                     long start = System.nanoTime();
                     var baseline = keywords.classify(example.message());
                     double baselineMs = elapsedMs(start);
@@ -98,7 +143,14 @@ class ClassificationEvaluationTests {
                     if (wait > 0) {
                         Thread.sleep(Duration.ofNanos(wait));
                     }
-                    var prediction = predict(classifier, validator, example.message(), interval);
+                    ClassificationEvaluationReport.Prediction prediction;
+                    try {
+                        prediction = predict(classifier, validator, example.message(), interval);
+                    } catch (QuotaExhaustedException exhausted) {
+                        System.out.printf("Provider quota exhausted: %d of %d answered. "
+                                + "Run again later with -Dticketia.evaluation.resume=true%n", report.size(), examples.size());
+                        return;
+                    }
                     previousStart = prediction.startedAt();
                     report.add(example.id(), example.expected(), example.message(), baseline, baselineMs, prediction);
                 }
@@ -109,6 +161,7 @@ class ClassificationEvaluationTests {
 
     /**
      * Obtém a previsão da IA, repetindo até duas vezes em HTTP 429 e registrando outros erros como falha.
+     * Esperas acima de um minuto indicam cota esgotada e interrompem a avaliação.
      */
     private static ClassificationEvaluationReport.Prediction predict(
             AiClassifier classifier, ClassificationValidator validator, String message, long interval)
@@ -119,9 +172,12 @@ class ClassificationEvaluationTests {
             try {
                 return classify(classifier, validator, message, start, retries);
             } catch (OpenAIServiceException failure) {
-                if (failure.statusCode() == 429 && retries < MAX_RATE_LIMIT_RETRIES) {
+                if (failure.statusCode() == 429) {
                     long delay = retryDelay(failure);
-                    if (delay <= Duration.ofMinutes(1).toNanos()) {
+                    if (delay > Duration.ofMinutes(1).toNanos()) {
+                        throw new QuotaExhaustedException();
+                    }
+                    if (retries < MAX_RATE_LIMIT_RETRIES) {
                         Thread.sleep(Duration.ofNanos(Math.max(delay, interval)));
                         retries++;
                         continue;
@@ -133,6 +189,24 @@ class ClassificationEvaluationTests {
                 System.err.println("Classification provider error: " + failure.getClass().getSimpleName());
                 return new ClassificationEvaluationReport.Prediction(null, "PROVIDER_ERROR", start, elapsedMs(start), retries);
             }
+        }
+    }
+
+    /**
+     * Identifica o classificador avaliado por um hash do modelo, da classe com o prompt e do schema.
+     */
+    private static String classifierVersion(String model) {
+        try (var prompt = AiClassifier.class.getResourceAsStream("AiClassifier.class");
+                var schema = new ClassPathResource("contracts/classification-v1.schema.json").getInputStream()) {
+            var digest = MessageDigest.getInstance("SHA-256");
+            digest.update(model.getBytes(StandardCharsets.UTF_8));
+            digest.update(prompt.readAllBytes());
+            digest.update(schema.readAllBytes());
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 
