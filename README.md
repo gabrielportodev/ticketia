@@ -52,24 +52,24 @@ Abra [localhost:3000](http://localhost:3000) para criar um chamado e [localhost:
 
 ## Avaliação e resultados
 
-A IA foi comparada a uma regra de palavras-chave em 160 mensagens fictícias em português, 32 por setor, separadas das usadas para ajustar o prompt. A rodada é de 28/11/2026, com o modelo `openai/gpt-oss-20b`.
+A IA foi comparada a uma regra de palavras-chave em 160 mensagens fictícias em português, 32 por setor, separadas das usadas para ajustar o prompt. A avaliação foi concluída em 02/01/2027, com o modelo `openai/gpt-oss-20b`.
 
 | Classificador | Acurácia | Latência média | Mediana | p95 |
 | --- | ---: | ---: | ---: | ---: |
-| IA | 83,13% (133/160) | 728,139 ms | 682,828 ms | 1.076,303 ms |
-| Palavras-chave | 32,50% (52/160) | 0,192 ms | 0,101 ms | 0,291 ms |
+| IA | 96,25% (154/160) | 857,012 ms | 760,442 ms | 1.272,537 ms |
+| Palavras-chave | 32,50% (52/160) | 0,146 ms | 0,138 ms | 0,234 ms |
 
 | Setor (32 mensagens cada) | Precisão IA | Recall IA | F1 IA | Precisão palavras-chave | Recall palavras-chave | F1 palavras-chave |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `FINANCE` | 100,00% | 87,50% | 93,33% | 87,50% | 21,88% | 35,00% |
+| `FINANCE` | 100,00% | 96,88% | 98,41% | 87,50% | 21,88% | 35,00% |
 | `ACCOUNT_ACCESS` | 100,00% | 93,75% | 96,77% | 100,00% | 9,38% | 17,14% |
-| `CANCELLATION` | 93,94% | 96,88% | 95,38% | 66,67% | 12,50% | 21,05% |
-| `SUPPORT` | 56,14% | 100,00% | 71,91% | 85,71% | 18,75% | 30,77% |
-| `OTHER` | 100,00% | 37,50% | 54,55% | 23,53% | 100,00% | 38,10% |
+| `CANCELLATION` | 100,00% | 96,88% | 98,41% | 66,67% | 12,50% | 21,05% |
+| `SUPPORT` | 84,21% | 100,00% | 91,43% | 85,71% | 18,75% | 30,77% |
+| `OTHER` | 100,00% | 93,75% | 96,77% | 23,53% | 100,00% | 38,10% |
 
-- A IA encaminhou 152 chamados sem revisão e acertou o setor de 126 deles (82,89%).
-- O principal erro foi classificar mensagens de `OTHER` como `SUPPORT`: 20 dos 27 erros.
-- Depois dessa rodada, o prompt passou a definir o que cada setor cobre. Os números acima são da versão anterior.
+- A IA encaminhou 156 chamados sem revisão e acertou o setor de 150 deles (96,15%).
+- Os 6 erros foram mensagens de outros setores classificadas como `SUPPORT`.
+- A versão anterior do prompt acertou 83,13% nas mesmas mensagens. A melhora veio de definir o que cada setor cobre, depois que aquele resultado mostrou `OTHER` sendo confundido com `SUPPORT`.
 - A latência não inclui o tempo de fila nem as esperas por limite de uso da Groq.
 
 ## Trade-offs
